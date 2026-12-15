@@ -46,7 +46,9 @@ Critique runs were **blind**: a fresh agent got only the skill folder and two fr
 | Drift: recall / precision | 6/6, 6/6; 0 findings on clean frame |
 | Drift: determinism | two independent fixture builds → identical counts and score (77) |
 | Drift: pre-registered score movement | predicted 77 → 79 after fixing one planted defect; observed 77 → 79 ([log](evals/results/drift-determinism.md)) |
-| Drift: blind skill run (report generation) | Blind agent produced both reports: 77 (6/6 findings, correctly bucketed) and 100 ([report](evals/results/drift-report-sign-up.md)) |
+| Drift: blind skill run | **6/6 recall, 6/6 precision**, scores 77 and 100 as pre-registered; 5/6 in the right fix bucket (the radius tie that missed it led to the tie → decide rule) ([scoring](evals/results/drift-blind-score.md)) |
+
+Offline tests: `node evals/test-audit.mjs` (no dependencies) checks that the two script copies are identical, re-checks measurements against a mock Figma API, and confirms a 680-finding frame stays under the 60 KB output limit with every cut reported.
 
 Blind run 1 scored 10/10 but was **contaminated**: the comment examples in the skill had been written from the fixture. The runner flagged it, the examples were replaced, and run 2 used a freshly built copy ([details](evals/results/critique-v1-score.md)).
 
@@ -56,6 +58,9 @@ Blind run 1 scored 10/10 but was **contaminated**: the comment examples in the s
 - Interactive layers are detected by name/component name (`button`, `close`, `link`…) or prototype reactions. Unnamed hit areas can be missed.
 - Code Connect requires a Figma Organization/Enterprise plan; without it, the code-parity metric is omitted rather than scored as 0.
 - Typography binding isn't scored in v1.
+- Contrast backgrounds come from **parent** layers only. A photo or panel that is a *sibling* drawn behind the text (common in hero sections) is missed, and translucent layers above a gradient are ignored. Found on real files; the judgment pass checks every contrast failure against the screenshot and drops the ones the screenshot contradicts.
+- Disabled controls are measured like any other, although WCAG 1.4.3 exempts them. The judgment pass discards these.
+- Heading detection only looks at a text's immediate parent, so nav text nested inside an instance can be picked as the heading.
 
 ## License
 MIT
