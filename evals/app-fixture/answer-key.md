@@ -67,4 +67,22 @@ Clean frame `Order placed`: **0** drift findings, health score **100**.
 Same rules as the first fixture ([../fixture/answer-key.md](../fixture/answer-key.md)): a match needs the right layer (or its instance) and the right issue class; recall = planted found / planted; precision = TP / (TP + FP); acceptable extras count for neither; on the clean frame, any severity ≥3 finding is a false positive.
 
 ## Node map (filled after the build, before any run)
-_to be filled_
+File: `lIxWpvJsw8fOkaQKIaKJAQ` (built by `build-app.js` on 2026-12-15). Frames: `Browse` 1:51 · `Checkout` 1:86 · `Substitute item` 1:111 · `Order placed` 1:130.
+
+| ID | Node (anchor) | Sublayer |
+|---|---|---|
+| A1 | 1:58 (Headline) | |
+| A2 | 1:64 (Filter button) | |
+| A3 / D1 | 1:70 (ProductCard instance) | `I1:70;1:50` (Price) |
+| D2 | 1:82 (detached card) | |
+| D3 | 1:65 (Grid) | |
+| A4 | 1:96 (Promo code TextField) | |
+| A5 | 1:101 (Phone TextField) | Helper |
+| A6 / T2 | 1:108 (Place order) | |
+| A7 | 1:106 (Remove all items) | |
+| A8 / D6 | 1:110 (Legal) | |
+| D4 / D5 | 1:93 (Summary) | |
+| T1 | 1:61 (promo text) | |
+| A9 / D7 | 1:128 (Refund item instance) | `I1:128;1:30` (Label) |
+| A10 | 1:123 (Close button) | |
+| D8 | 1:119 (Scrim) | |
