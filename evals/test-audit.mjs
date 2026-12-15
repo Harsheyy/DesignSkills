@@ -122,5 +122,87 @@ await test('score inputs are identical with and without truncation (score is exa
   assert.equal(rb.drift.metrics.tokenCoverage, rs.drift.metrics.tokenCoverage, 'coverage ratio must not depend on truncation');
 });
 
+// ---------- v1.5.0: background, disabled, heading and scrim handling ----------
+function limitsScreen() {
+  const m = makeFigma(); const { N } = m;
+  const navMain = new N('COMPONENT', 'Nav bar');
+  const page = new N('PAGE', 'P');
+  const root = new N('FRAME', 'Landing', { width: 1440, height: 1200, fills: [solid('#FFFFFF')] }); page.append(root);
+  // nav instance (main component named Nav bar) whose 16/900 label must not become the heading
+  const nav = new N('INSTANCE', 'Top', { main: navMain, x: 0, y: 0, width: 1440, height: 80 });
+  const navLabel = new N('TEXT', 'Label', { characters: 'Connect wallet', fontSize: 28, fontName: { family: 'Inter', style: 'Black' }, fills: [solid('#111111')], x: 1200, y: 20, width: 200, height: 40 });
+  nav.append(navLabel);
+  // hero: photo rectangle is a SIBLING drawn behind the headline (not an ancestor)
+  const hero = new N('FRAME', 'Hero', { x: 0, y: 100, width: 1440, height: 400 });
+  const photo = new N('RECTANGLE', 'Photo', { x: 0, y: 100, width: 1440, height: 400, fills: [{ type: 'IMAGE', visible: true }] });
+  const shade = new N('RECTANGLE', 'Shade', { x: 0, y: 300, width: 1440, height: 200, fills: [solid('#000000', { opacity: 0.6 })] });
+  const h1 = new N('TEXT', 'Title', { characters: 'Picks of the week', fontSize: 48, fontName: { family: 'Inter', style: 'Bold' }, fills: [solid('#FFFFFF')], x: 40, y: 140, width: 600, height: 60 });
+  const h1b = new N('TEXT', 'Body', { characters: 'Readable on the shade', fontSize: 16, fontName: { family: 'Inter', style: 'Regular' }, fills: [solid('#FFFFFF')], x: 40, y: 400, width: 600, height: 24 });
+  hero.append(photo, shade, h1, h1b);
+  // dark sibling panel behind white text: real contrast is high, ancestor-only logic said 1.0
+  const panel = new N('RECTANGLE', 'Panel', { x: 0, y: 520, width: 600, height: 100, fills: [solid('#1F2937')] });
+  const onPanel = new N('TEXT', 'On panel', { characters: 'White on dark panel', fontSize: 16, fontName: { family: 'Inter', style: 'Regular' }, fills: [solid('#FFFFFF')], x: 20, y: 550, width: 300, height: 24 });
+  // translucent panel over a gradient section
+  const grad = new N('FRAME', 'Grad', { x: 700, y: 520, width: 700, height: 300, fills: [{ type: 'GRADIENT_LINEAR', visible: true, gradientStops: [{ position: 0, color: { ...hex('#7E68D8'), a: 1 } }, { position: 1, color: { ...hex('#EBA9DF'), a: 1 } }] }] });
+  const lilac = new N('RECTANGLE', 'Lilac', { x: 700, y: 520, width: 700, height: 300, fills: [solid('#AE95EC', { opacity: 0.65 })] });
+  const onLilac = new N('TEXT', 'Row', { characters: 'Row name', fontSize: 32, fontName: { family: 'Inter', style: 'Regular' }, fills: [solid('#FFFFFF')], x: 720, y: 600, width: 300, height: 40 });
+  grad.append(lilac, onLilac);
+  // disabled button by variant property: low contrast but exempt
+  const btnMain = new N('COMPONENT', 'State=Disabled');
+  const btn = new N('INSTANCE', 'Button', { main: btnMain, componentProperties: { State: { type: 'VARIANT', value: 'Disabled' } }, x: 20, y: 700, width: 120, height: 44, fills: [solid('#A1A1A1')] });
+  const btnLabel = new N('TEXT', 'Label', { characters: 'Mint', fontSize: 16, fontName: { family: 'Inter', style: 'Bold' }, fills: [solid('#FFFFFF')], x: 30, y: 710, width: 100, height: 24 });
+  btn.append(btnLabel);
+  // real heading + subhead below the nav, then a full-width CTA
+  const h = new N('TEXT', 'Heading', { characters: 'Find your name', fontSize: 24, fontName: { family: 'Inter', style: 'Bold' }, fills: [solid('#111111')], x: 20, y: 840, width: 400, height: 30 });
+  const sub = new N('TEXT', 'Sub', { characters: 'Search the registry', fontSize: 16, fontName: { family: 'Inter', style: 'Regular' }, fills: [solid('#374151')], x: 20, y: 880, width: 400, height: 24 });
+  const cta = new N('FRAME', 'Button primary', { x: 0, y: 1000, width: 1440, height: 56, fills: [solid('#111111')] });
+  // modal scrim drawn above everything at the bottom; text under it is tinted, text under an opaque sheet is hidden
+  const under = new N('TEXT', 'Under scrim', { characters: 'Behind the modal', fontSize: 16, fontName: { family: 'Inter', style: 'Regular' }, fills: [solid('#111111')], x: 20, y: 1100, width: 300, height: 24 });
+  const hidden = new N('TEXT', 'Hidden', { characters: 'Under the sheet', fontSize: 16, fontName: { family: 'Inter', style: 'Regular' }, fills: [solid('#111111')], x: 900, y: 1100, width: 300, height: 24 });
+  const scrim = new N('RECTANGLE', 'Scrim', { x: 0, y: 1060, width: 1440, height: 140, fills: [solid('#000000', { opacity: 0.5 })] });
+  const sheet = new N('RECTANGLE', 'Sheet', { x: 800, y: 1080, width: 600, height: 100, fills: [solid('#FFFFFF')] });
+  root.append(nav, hero, panel, onPanel, grad, btn, h, sub, cta, under, hidden, scrim, sheet);
+  return { ...m, root, ids: { navLabel: navLabel.id, h1: h1.id, h1b: h1b.id, onPanel: onPanel.id, onLilac: onLilac.id, btnLabel: btnLabel.id, h: h.id, under: under.id, hidden: hidden.id } };
+}
+
+await test('v1.5: sibling layers behind text, overlays, disabled exemption, chrome-aware heading', async () => {
+  const { figma, root, ids } = limitsScreen();
+  const r = await run(figma, root.id);
+  const all = r.critique.textsInReadingOrder.reduce((m, t) => (m[t.nodeId] = t, m), {});
+  const fails = new Set(r.critique.contrastFailures.map(t => t.nodeId));
+  const unver = new Set(r.critique.contrastUnverifiable.map(t => t.nodeId));
+  // 1. sibling photo -> unverifiable (was: white on white 1.0 fail)
+  assert.ok(unver.has(ids.h1) && !fails.has(ids.h1), 'text over a sibling photo must be unverifiable, not a failure');
+  // translucent black shade over the photo still leaves the image underneath -> unverifiable
+  assert.ok(unver.has(ids.h1b));
+  // sibling dark panel -> real contrast (white on #1F2937 = 14.68)
+  assert.equal(all[ids.onPanel].contrast, 14.68);
+  // translucent lilac over gradient composited per stop (was: the bare gradient's 1.86)
+  const lil = all[ids.onLilac].contrast; assert.ok(lil > 2.2 && lil < 2.9, `lilac row ${lil}`);
+  assert.ok(fails.has(ids.onLilac), 'still a real failure (needs 3:1)');
+  // 2. disabled button exempt, but reported
+  assert.ok(!fails.has(ids.btnLabel)); assert.deepEqual(r.critique.contrastExemptDisabled.map(t => t.nodeId), [ids.btnLabel]);
+  // overlays: under a 50% scrim the text and background are both darkened
+  assert.ok(all[ids.under].contrast < 10, `scrim not applied: ${all[ids.under].contrast}`);
+  assert.equal(all[ids.hidden].contrast, null); assert.equal(r.critique.occludedTexts, 1); assert.ok(!unver.has(ids.hidden));
+  // 3. heading is the real one, not the nav label inside the Nav bar instance
+  assert.notEqual(r.critique.hierarchy.headingCandidate, ids.navLabel, "nav label picked as heading");
+  assert.equal(r.critique.hierarchy.headingCandidate, ids.h1, "first content heading");
+});
+
+await test('v1.5: text under a full-frame modal scrim is not graded; the sheet on top is', async () => {
+  const m = makeFigma(); const { N } = m;
+  const page = new N('PAGE', 'P'); const root = new N('FRAME', 'Sheet', { width: 390, height: 844, fills: [solid('#FFFFFF')] }); page.append(root);
+  const bgText = new N('TEXT', 'Behind', { characters: 'Background copy', fontSize: 16, fontName: { family: 'Inter', style: 'Regular' }, fills: [solid('#57534E')], x: 16, y: 100, width: 300, height: 24 });
+  const scrim = new N('RECTANGLE', 'Scrim', { width: 390, height: 844, fills: [solid('#000000', { opacity: 0.5 })] });
+  const sheet = new N('FRAME', 'Sheet body', { x: 0, y: 500, width: 390, height: 344, fills: [solid('#FFFFFF')] });
+  const low = new N('TEXT', 'Refund', { characters: 'Refund item', fontSize: 16, fontName: { family: 'Inter', style: 'Regular' }, fills: [solid('#A8A29E')], x: 24, y: 700, width: 200, height: 24 });
+  sheet.append(low); root.append(bgText, scrim, sheet);
+  const r = await run(m.figma, root.id);
+  const fails = r.critique.contrastFailures.map(t => t.nodeId);
+  assert.deepEqual(fails, [low.id], 'only the sheet text fails; the dimmed background is not graded');
+  assert.equal(r.critique.textsUnderScrim, 1);
+});
+
 console.log(failures ? `\n${failures} failed` : '\nall passed');
 process.exit(failures ? 1 : 0);

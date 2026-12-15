@@ -1,0 +1,16 @@
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  audit-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Offline tests for figma-audit.js (copies identical, measurements, size limit, v1.5 limits)
+        run: node evals/test-audit.mjs
+      - name: Quote verifier smoke test
+        run: python3 -c "import ast,sys; ast.parse(open('skills/research-synthesis/scripts/verify_quotes.py').read())"

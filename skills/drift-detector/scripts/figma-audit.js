@@ -4,10 +4,10 @@
 // the whole file as `code`. Read-only: it never mutates the canvas.
 //
 // Shared by the design-critique and drift-detector skills. Keep both copies
-// identical (CI-free repo: `diff` them before committing).
+// identical: CI (evals/test-audit.mjs) fails if they differ.
 
 const TARGET_ID = '__TARGET_ID__';
-const AUDIT_VERSION = '1.4.0';
+const AUDIT_VERSION = '1.5.0';
 // Return-size budget. Metrics are always complete; long finding lists are capped
 // (most severe kept) and every cut is reported in `truncation`. Never silent.
 const OUTPUT_BUDGET_BYTES = 60000;
@@ -30,27 +30,82 @@ const weightOf = style => { const s = String(style).toLowerCase().replace(/ ?ita
 const insideInstance = n => { for (let x = n.parent; x && x !== root.parent; x = x.parent) { if (x.type === 'INSTANCE') return x; } return null; };
 const path = n => { const p = []; for (let x = n; x && x !== root.parent; x = x.parent) p.unshift(x.name); return p.join(' / '); };
 
-// Effective background behind a node: walk ancestors, composite translucent layers.
-// Returns {color, kind:'solid'|'gradient'|'image'|'unknown', stops?}.
+// Effective background behind a node, by PAINT ORDER, not just ancestry.
+// Pre-order walk order = Figma paint order, so every layer earlier in `all` whose
+// (clipped) box covers the node's centre is drawn underneath it: ancestors, and also
+// sibling photos/panels positioned behind the text. Translucent layers composite down
+// to the first opaque solid, gradient (stops composited) or image (unmeasurable).
+// Layers drawn LATER that cover the centre (modal scrims) are overlays: they tint both
+// text and background, or hide the text entirely if opaque.
+// Returns {kind:'solid'|'gradient'|'image', color?, stops?, from?, overlays[], occludedBy?}.
+const SHAPE_TYPES = new Set(['FRAME', 'RECTANGLE', 'ELLIPSE', 'COMPONENT', 'INSTANCE', 'COMPONENT_SET']);
+const effOpacity = n => { let o = 1; for (let x = n; x && x.type !== 'PAGE'; x = x.parent) o *= (x.opacity ?? 1); return o; };
+const inBox = (b, cx, cy) => b && cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height;
+function covers(x, cx, cy) {
+  if (!SHAPE_TYPES.has(x.type)) return false;
+  const b = x.absoluteBoundingBox; if (!inBox(b, cx, cy)) return false;
+  if (x.type === 'ELLIPSE') { const rx = b.width / 2, ry = b.height / 2; if (((cx - b.x - rx) / rx) ** 2 + ((cy - b.y - ry) / ry) ** 2 > 1) return false; }
+  for (let a = x.parent; a && a.type !== 'PAGE'; a = a.parent) if (a.clipsContent && !inBox(a.absoluteBoundingBox, cx, cy)) return false;
+  return true;
+}
+const isAncestor = (a, n) => { for (let x = n.parent; x; x = x.parent) if (x === a) return true; return false; };
 function backgroundOf(node) {
-  const stack = [];
-  for (let x = node.parent; x && x.type !== 'PAGE'; x = x.parent) {
-    const ps = visiblePaints(x);
-    if (!ps.length) continue;
-    const top = ps[ps.length - 1];
-    if (top.type === 'SOLID') {
-      const a = (top.opacity ?? 1) * (x.opacity ?? 1);
-      stack.push({ c: top.color, a });
-      if (a >= 0.999) break;
-    } else if (top.type.startsWith('GRADIENT')) {
-      return { kind: 'gradient', stops: top.gradientStops.map(s => s.color), owner: x.id };
-    } else if (top.type === 'IMAGE' || top.type === 'VIDEO') {
-      return { kind: 'image', owner: x.id };
+  const b = node.absoluteBoundingBox; const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  const i = orderIdx.get(node.id) ?? -1;
+  const stack = []; let base = null, from = null;
+  const scan = x => {
+    const ps = visiblePaints(x); if (!ps.length || !covers(x, cx, cy)) return false;
+    const op = effOpacity(x);
+    for (let k = ps.length - 1; k >= 0; k--) {
+      const p = ps[k]; from = from || x.id;
+      if (p.type === 'SOLID') { const a = (p.opacity ?? 1) * op; stack.push({ c: p.color, a }); if (a >= 0.999) { base = { kind: 'solid' }; return true; } }
+      else if (p.type.startsWith('GRADIENT')) { base = { kind: 'gradient', stops: p.gradientStops.map(s => s.color) }; return true; }
+      else { base = { kind: 'image', owner: x.id }; return true; }
+    }
+    return false;
+  };
+  for (let j = i - 1; j >= 0 && !base; j--) if (scan(all[j])) break;
+  for (let x = root.parent; x && x.type !== 'PAGE' && !base; x = x.parent) if (scan(x)) break;
+  const under = c => { let bg = c; for (let k = stack.length - 1; k >= 0; k--) bg = blend(stack[k].c, stack[k].a, bg); return bg; };
+  // overlays: later, non-descendant layers covering the centre
+  const overlays = []; let occludedBy = null, underScrim = null;
+  for (let j = i + 1; j < all.length; j++) {
+    const x = all[j]; if (isAncestor(node, x)) continue;
+    const ps = visiblePaints(x).filter(p => p.type === 'SOLID'); if (!ps.length || !covers(x, cx, cy)) continue;
+    const p = ps[ps.length - 1]; const a = (p.opacity ?? 1) * effOpacity(x);
+    if (a >= 0.999) { occludedBy = x.id; break; }
+    // A translucent layer over most of the frame is a modal scrim: what's under it is
+    // deliberately de-emphasised background, not content to grade.
+    const xb = x.absoluteBoundingBox, rb = root.absoluteBoundingBox;
+    if (xb && rb && xb.width * xb.height >= 0.8 * rb.width * rb.height) { underScrim = x.id; break; }
+    overlays.push({ c: p.color, a, id: x.id });
+  }
+  const res = { from, overlays, occludedBy, underScrim };
+  if (!base || base.kind === 'solid') {
+    // stack's last entry is the opaque one when base is solid; otherwise composite over an assumed white page
+    let bg = under({ r: 1, g: 1, b: 1 });
+    return { ...res, kind: 'solid', color: bg, assumedWhiteBase: !base };
+  }
+  if (base.kind === 'gradient') return { ...res, kind: 'gradient', stops: base.stops.map(s => under(blend(s, s.a ?? 1, { r: 1, g: 1, b: 1 }))) };
+  return { ...res, kind: 'image', owner: base.owner, translucentLayersAbove: stack.length };
+}
+const throughOverlays = (c, ovs) => ovs.reduce((acc, o) => blend(o.c, o.a, acc), c);
+
+// Disabled controls are exempt from 1.4.3 ("part of an inactive user interface component").
+// Detected from the layer name or an instance's variant/component property, at any ancestor.
+const DISABLED_RE = /(^|[^a-z])(disabled|inactive)([^a-z]|$)/i;
+function isDisabled(n) {
+  for (let x = n; x && x !== root.parent; x = x.parent) {
+    if (DISABLED_RE.test(x.name)) return true;
+    if (x.type === 'INSTANCE') {
+      const props = x.componentProperties || {};
+      for (const [k, v] of Object.entries(props)) {
+        const val = v && typeof v === 'object' ? v.value : v;
+        if ((typeof val === 'string' && /^(disabled|inactive)$/i.test(val)) || (/disabled/i.test(k) && (val === true || val === 'true'))) return true;
+      }
     }
   }
-  let bg = { r: 1, g: 1, b: 1 }; // canvas default: assume white page
-  for (let i = stack.length - 1; i >= 0; i--) bg = blend(stack[i].c, stack[i].a, bg);
-  return { kind: 'solid', color: bg, assumedWhiteBase: stack.length === 0 || stack[stack.length - 1].a < 0.999 };
+  return false;
 }
 
 // ---------- token inventory (local variables; library vars resolved when bound) ----------
@@ -85,6 +140,8 @@ const nearestFloat = (n, scope) => {
 // instance sublayers, which hides instance text (e.g. button labels) from contrast checks.
 const all = [];
 (function walk(n) { if (n.visible === false) return; all.push(n); if ('children' in n) for (const c of n.children) walk(c); })(root);
+const orderIdx = new Map(all.map((n, i) => [n.id, i]));
+const instMainName = new Map(); // instance id -> main component (set) name, for chrome detection
 const texts = [], targets = [], fields = [], drift = [];
 let checkable = 0, bound = 0, instances = 0, detached = 0, instancesWithRawOverrides = 0;
 const overrideMap = new Map(); // nodeId -> Set(fields) for instance overrides
@@ -164,19 +221,25 @@ for (const n of all) {
     const large = size >= 24 || (size >= 18.66 && weight >= 700);
     const bg = backgroundOf(n);
     const rec = { nodeId: n.id, path: path(n), text: n.characters.slice(0, 80), size, weight, large, y: Math.round(n.absoluteBoundingBox?.y ?? 0) };
-    if (fills.length) {
+    if (isDisabled(n)) rec.disabled = true;
+    if (bg.from) rec.bgFrom = bg.from;
+    if (bg.underScrim) rec.underScrim = bg.underScrim;
+    if (bg.occludedBy) { rec.contrast = null; rec.occludedBy = bg.occludedBy; rec.bgNote = 'covered by an opaque layer drawn above it'; }
+    else if (fills.length) {
       const fgPaint = fills[fills.length - 1];
-      const a = (fgPaint.opacity ?? 1) * (n.opacity ?? 1);
+      const a = (fgPaint.opacity ?? 1) * effOpacity(n);
+      const ov = c => throughOverlays(c, bg.overlays);
+      if (bg.overlays.length) rec.overlays = bg.overlays.map(o => o.id);
       if (bg.kind === 'solid') {
-        const fg = blend(fgPaint.color, a, bg.color);
-        rec.fg = toHex(fg); rec.bg = toHex(bg.color); rec.contrast = ratio(fg, bg.color);
+        const bgc = ov(bg.color), fg = ov(blend(fgPaint.color, a, bg.color));
+        rec.fg = toHex(fg); rec.bg = toHex(bgc); rec.contrast = ratio(fg, bgc);
         rec.required = large ? 3 : 4.5; rec.contrastPass = rec.contrast >= rec.required;
-        if (bg.assumedWhiteBase) rec.bgNote = 'no opaque ancestor fill; assumed white page';
+        if (bg.assumedWhiteBase) rec.bgNote = 'no opaque layer behind it; assumed white page';
       } else if (bg.kind === 'gradient') {
-        const rs = bg.stops.map(s => ratio(blend(fgPaint.color, a, s), s));
+        const rs = bg.stops.map(s => ratio(ov(blend(fgPaint.color, a, s)), ov(s)));
         rec.fg = toHex(fgPaint.color); rec.bg = 'gradient'; rec.contrast = Math.min(...rs); rec.required = large ? 3 : 4.5; rec.contrastPass = rec.contrast >= rec.required;
-        rec.bgNote = 'worst-case across gradient stops';
-      } else { rec.bg = bg.kind; rec.contrast = null; rec.bgNote = 'image/unknown background: verify visually from screenshot'; }
+        rec.bgNote = 'worst-case across gradient stops (translucent layers above the gradient composited)';
+      } else { rec.bg = bg.kind; rec.contrast = null; rec.bgNote = 'image behind the text: verify visually from the screenshot'; }
     }
     texts.push(rec);
   }
@@ -184,6 +247,7 @@ for (const n of all) {
   // --- touch targets ---
   const nm = n.name.toLowerCase();
   const mainName = n.type === 'INSTANCE' ? ((await n.getMainComponentAsync())?.parent?.type === 'COMPONENT_SET' ? (await n.getMainComponentAsync()).parent.name : (await n.getMainComponentAsync())?.name || '').toLowerCase() : '';
+  if (n.type === 'INSTANCE') instMainName.set(n.id, mainName);
   const interactive = /\b(button|btn|close|back|menu|icon ?button|link|checkbox|radio|switch|toggle|tab|chip|cta)\b/.test(nm + ' ' + mainName) || (n.reactions && n.reactions.length > 0);
   if (interactive && n.type !== 'TEXT' && !insideInstance(n) && n.absoluteBoundingBox) {
     const { width: w, height: h } = n.absoluteBoundingBox;
@@ -231,7 +295,12 @@ const nodeById = new Map(all.map(n => [n.id, n]));
 const byId = id => nodeById.get(id);
 const bigControls = [...targets.filter(t => t.w >= root.width * 0.5), ...fields].map(t => byId(t.nodeId)?.absoluteBoundingBox?.y ?? Infinity);
 const firstControlY = Math.min(...bigControls);
-const headerTexts = sortedTexts.filter(t => t.y < firstControlY && t.size >= 12 && t.text.trim().length > 2 && !byId(t.nodeId)?.parent?.name?.match(/top bar|nav|status/i));
+// App chrome (nav bars, toolbars, status bars) and control labels are never the heading,
+// at any depth, including inside instances whose main component is named that way.
+const CHROME_RE = /(^|[^a-z])(nav|navbar|navigation|top ?bar|status ?bar|app ?bar|tool ?bar|tab ?bar|menu ?bar|bottom ?bar|breadcrumbs?)([^a-z]|$)/i;
+const targetIds = new Set(targets.map(t => t.nodeId));
+const inChromeOrControl = n => { for (let x = n?.parent; x && x !== root.parent; x = x.parent) { if (CHROME_RE.test(x.name) || CHROME_RE.test(instMainName.get(x.id) || '') || targetIds.has(x.id)) return true; } return false; };
+const headerTexts = sortedTexts.filter(t => t.y < firstControlY && t.size >= 12 && t.text.trim().length > 2 && !t.occludedBy && !t.underScrim && !inChromeOrControl(byId(t.nodeId)));
 let hierarchy = null;
 if (headerTexts.length >= 2) {
   const first = headerTexts[0];
@@ -248,8 +317,11 @@ const slim = r => ({ ...r, path: clip(r.path, 120), text: clip(r.text, 60) });
 const result = {
   auditVersion: AUDIT_VERSION, target: { id: root.id, name: root.name, w: Math.round(root.width), h: Math.round(root.height), nodesWalked: all.length },
   critique: {
-    contrastFailures: texts.filter(t => t.contrastPass === false).sort((a, b) => a.contrast - b.contrast).map(slim),
-    contrastUnverifiable: texts.filter(t => t.contrast === null).map(slim),
+    contrastFailures: texts.filter(t => t.contrastPass === false && !t.disabled && !t.underScrim).sort((a, b) => a.contrast - b.contrast).map(slim),
+    contrastUnverifiable: texts.filter(t => t.contrast === null && !t.occludedBy).map(slim),
+    contrastExemptDisabled: texts.filter(t => t.contrastPass === false && t.disabled).map(slim),
+    occludedTexts: texts.filter(t => t.occludedBy).length,
+    textsUnderScrim: texts.filter(t => t.underScrim).length,
     smallText: texts.filter(t => t.size < 12).sort((a, b) => a.size - b.size).map(slim),
     targetsUnder24: targets.filter(t => !t.passes_2_5_8).sort((a, b) => Math.min(a.w, a.h) - Math.min(b.w, b.h)).map(slim),
     targetsUnder44: targets.filter(t => t.passes_2_5_8 && !t.meets44).map(slim),

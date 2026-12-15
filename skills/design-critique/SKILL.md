@@ -26,15 +26,18 @@ If the user points at past files, `get_comments` on them (`rootOnly: true`). Not
 
 ### 3. Run the audit script (deterministic checks)
 Read `scripts/figma-audit.js`, replace `__TARGET_ID__` with the frame's node id, and send the whole file as `use_figma` `code` (read-only). It returns:
-- `critique.contrastFailures`: composited fg/bg, 8-bit quantized, WCAG ratio and required threshold (large text = ≥24px, or ≥18.66px at weight ≥700).
+- `critique.contrastFailures`: composited fg/bg, 8-bit quantized, WCAG ratio and required threshold (large text = ≥24px, or ≥18.66px at weight ≥700). The background is every layer **painted under** the text (ancestors and sibling panels/photos), and translucent layers drawn above it (scrims) are composited in. `bgFrom` names the layer that set the background.
 - `critique.contrastUnverifiable`: text over images. Check these on the screenshot and say you did.
+- `critique.contrastExemptDisabled`: low contrast on disabled controls (from the layer name or a `State=Disabled`-style property). WCAG 1.4.3 exempts inactive components: don't post these as contrast failures. A disabled control may still deserve an H1/H9 finding if nothing says why it's disabled.
+- `critique.occludedTexts`: text hidden under an opaque layer (e.g. behind a modal sheet). Not assessed.
+- `critique.textsUnderScrim`: text behind a translucent layer covering ≥80% of the frame (a modal scrim). Deliberately dimmed background: not graded, not posted.
 - `critique.targetsUnder24` (fails 2.5.8) and `targetsUnder44` (advisory only).
 - `critique.fieldsWithoutVisibleLabel`, `critique.fields[].strokeColors` (input for the colour-only-error check).
 - `critique.fieldBordersUnder3`: input boundaries under 3:1 against what surrounds them (WCAG 1.4.11), already computed.
 - `critique.smallText` (<12px), `critique.hierarchy.louderBelow` (text above the first control that is bigger or bolder than the heading candidate).
 - `critique.textsInReadingOrder`: size, weight and contrast per text node.
 
-Do not recompute or eyeball anything the script measured. Quote its numbers.
+Do not recompute or eyeball anything the script measured. Quote its numbers. The one exception: if the screenshot plainly contradicts a measurement (e.g. the text sits on a photo the script didn't see), drop the finding and say why. Never post a number the screenshot contradicts.
 
 **Large frames:** the script caps its return at ~60 KB. If the result has a `truncation` block, metrics and counts are still complete but some lists were cut (most severe kept). Re-run the script on each id in `truncation.childFrames` and merge the lists before ranking, and tell the user you did. Never rank a truncated list as if it were complete.
 
@@ -71,6 +74,7 @@ Drop anything you can't tie to a node. Drop pure taste ("I'd use a different blu
    await figma.comments.create({ message, anchor: { type: 'NODE', nodeId } })
    ```
    The fingerprint's nodeId is **the anchor id**, the node you actually pin to, never a sublayer id.
+   **Page gotcha:** `comments.create` only finds nodes on loaded pages. If the frame isn't on the first page, call `await figma.setCurrentPageAsync(page)` first, or the call fails with "node was not found".
    **Anchor gotcha:** layers inside an instance (ids like `I88:120;4:7`) can't be anchored. Anchor to the outermost instance (`88:120`) and name the sublayer in the text.
 5. For each approved **fixed** thread: reply `Fixed as of <date> (design-critique re-run).` (`await figma.comments.reply({ uuid: <root comment uuid>, message })`), then resolve it with `set_comment_resolved_state`. Never touch comments without a `dc:` fingerprint: those are people's.
 6. Post exactly one summary comment anchored to the frame (`dc:summary:<frameId>`). Use the "no pinnable issues" variant for a clean frame. If an open summary thread exists from an earlier run, reply to it with `figma.comments.reply({ uuid, message })` instead of posting a new one.

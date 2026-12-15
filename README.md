@@ -58,9 +58,8 @@ Blind run 1 scored 10/10 but was **contaminated**: the comment examples in the s
 - Interactive layers are detected by name/component name (`button`, `close`, `link`…) or prototype reactions. Unnamed hit areas can be missed.
 - Code Connect requires a Figma Organization/Enterprise plan; without it, the code-parity metric is omitted rather than scored as 0.
 - Typography binding isn't scored in v1.
-- Contrast backgrounds come from **parent** layers only. A photo or panel that is a *sibling* drawn behind the text (common in hero sections) is missed, and translucent layers above a gradient are ignored. Found on real files; the judgment pass checks every contrast failure against the screenshot and drops the ones the screenshot contradicts.
-- Disabled controls are measured like any other, although WCAG 1.4.3 exempts them. The judgment pass discards these.
-- Heading detection only looks at a text's immediate parent, so nav text nested inside an instance can be picked as the heading.
+- Backgrounds are found by paint order at the text's centre point, so a layer under only part of a long text line can be missed. Vector shapes (blobs, illustrations) behind text are not treated as backgrounds.
+- Disabled state is read from layer names and component properties (`State=Disabled`, `disabled=true`). A control that only *looks* disabled is measured normally.
 
 ## License
 MIT
