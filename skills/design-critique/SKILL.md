@@ -1,0 +1,85 @@
+---
+name: design-critique
+description: Reviews a Figma frame the way a senior product designer would, against Nielsen's 10 usability heuristics, WCAG 2.2 AA and visual hierarchy, then pins severity-ranked comments on the offending layers in Figma. Use when someone shares a Figma frame or node URL and asks for a critique, design review, UX audit, accessibility check, "feedback on this screen", or "what's wrong with this design". Needs the Figma MCP server.
+---
+
+# Design Critique
+
+Turn a Figma frame into a short, severity-ranked set of comments pinned to the exact layers they concern. Every comment cites the rule it applies (a WCAG success criterion or a numbered heuristic) and gives a concrete fix in the file's own tokens.
+
+**What this skill promises:** measurable checks (contrast, target size, labels, text size, hierarchy order) come from a deterministic script, not from looking at a screenshot. Judgment calls (heuristics, hierarchy, copy) are marked as judgment and must point at a specific layer. Without a layer, there is no comment.
+
+## Inputs
+- A Figma frame URL (`figma.com/design/<fileKey>/...?node-id=<a-b>`). Convert `a-b` to `a:b`.
+- Optional: one or more files where the user has left critique comments before. Use them to calibrate tone and priorities (step 2).
+- Optional: comment cap (default **10**), tone (default **direct senior designer**).
+
+## Procedure
+
+### 1. Open a session and look
+1. `create_session` with the fileKey; pass its `sessionId` to every Figma call. Before the first `use_figma`, load the Figma `figma-use` guide (the `/figma-use` skill, or `get_figma_skill` / the MCP resource `skill://figma/figma-use/SKILL.md`).
+2. `get_screenshot` of the frame (`maxDimension` 1600). You need the visual for judgment calls and to catch things a node tree can't show: text over images, visual grouping, alignment.
+3. `get_metadata` on the frame if the tree is unfamiliar.
+
+### 2. Calibrate to the user (optional, recommended once per user)
+If the user points at past files, `get_comments` on them (`rootOnly: true`). Note what they flag most, how long their comments are, and whether they phrase fixes as directives or questions. Match that voice. Never copy their old comments into this file.
+
+### 3. Run the audit script (deterministic checks)
+Read `scripts/figma-audit.js`, replace `__TARGET_ID__` with the frame's node id, and send the whole file as `use_figma` `code` (read-only). It returns:
+- `critique.contrastFailures`: composited fg/bg, 8-bit quantized, WCAG ratio and required threshold (large text = ≥24px, or ≥18.66px at weight ≥700).
+- `critique.contrastUnverifiable`: text over images. Check these on the screenshot and say you did.
+- `critique.targetsUnder24` (fails 2.5.8) and `targetsUnder44` (advisory only).
+- `critique.fieldsWithoutVisibleLabel`, `critique.fields[].strokeColors` (input for the colour-only-error check).
+- `critique.fieldBordersUnder3`: input boundaries under 3:1 against what surrounds them (WCAG 1.4.11), already computed.
+- `critique.smallText` (<12px), `critique.hierarchy.louderBelow` (text above the first control that is bigger or bolder than the heading candidate).
+- `critique.textsInReadingOrder`: size, weight and contrast per text node.
+
+Do not recompute or eyeball anything the script measured. Quote its numbers.
+
+### 4. Judgment pass
+Walk `references/heuristics.md` and `references/hierarchy.md` against the screenshot plus the script output. For each candidate issue:
+- name the **node id** it is about (use `textsInReadingOrder`, `fields` and `get_metadata`);
+- name the **rule** (heuristic number, WCAG SC, or hierarchy principle);
+- assign a **severity** on Nielsen's 0–4 scale (`references/severity.md`);
+- write the **fix** using the file's tokens and components (the audit's `drift.findings[].nearestToken`, or `search_design_system`).
+
+Drop anything you can't tie to a node. Drop pure taste ("I'd use a different blue").
+
+**Component-level issues:** if the same problem comes from the main component (e.g. every TextField's border fails 1.4.11), it's one finding, not one per instance. Pin it once on the first instance, say "affects all N instances; fix in the <Component> component", and fingerprint it `dc:<rule>:component:<mainComponentId>` (ids in `drift.mainComponents`).
+
+**Detached instances and hardcoded values** belong to `drift-detector`. Mention them in a critique only when they cause a visible inconsistency (H4), as a secondary point.
+
+### 5. Rank, merge, cap
+- Severity comes from the base table in `references/severity.md`. **Severity 1 is never pinned**, whether advisory or judgment. It goes in the summary.
+- Merge findings on the same node into one comment (rules in `references/comment-format.md`).
+- Sort by severity; within a severity, script-measured before judgment, then reading order.
+- Pin the top **cap** (default 10). Everything else goes in the summary comment.
+
+### 6. Post, without duplicating earlier runs
+1. `get_comments` on the file (`resolved: false`). Collect fingerprints: every comment this skill writes ends with a line `dc:<rule>:<nodeId>`.
+2. For each ranked finding whose fingerprint is **not** already open, post it with `use_figma`:
+   ```js
+   await figma.comments.create({ message, anchor: { type: 'NODE', nodeId } })
+   ```
+   The fingerprint's nodeId is **the anchor id**, the node you actually pin to, never a sublayer id.
+   **Anchor gotcha:** layers inside an instance (ids like `I88:120;4:7`) can't be anchored. Anchor to the outermost instance (`88:120`) and name the sublayer in the text.
+3. For each open fingerprint from an earlier run **on this frame** that this run did **not** find, the issue is fixed: reply `Fixed as of <date> (design-critique re-run).` (`await figma.comments.reply({ uuid: <root comment uuid>, message })`), then resolve the thread with `set_comment_resolved_state`. List those threads in your chat reply. Never touch comments without a `dc:` fingerprint: those are people's.
+4. Post exactly one summary comment anchored to the frame (`dc:summary:<frameId>`). Use the "no pinnable issues" variant for a clean frame. If an open summary thread exists from an earlier run, reply to it with `figma.comments.reply({ uuid, message })` instead of posting a new one.
+
+Comment format: see `references/comment-format.md`.
+
+### 7. Report in chat
+Give a table of the comments posted (severity, node, rule, one-line issue), the comments skipped because they already existed, the threads resolved, and the unverifiable checks. Link the frame.
+
+## Boundaries
+- Read-only on the design: post comments, never edit layers.
+- Don't claim WCAG conformance for anything that isn't on the canvas (focus order, screen-reader names, motion). List those as "not assessable from static frames".
+- If `figma.comments.create` fails (permissions, view-only seat), fall back to Dev Mode annotations, which also pin to a node: `node.annotations = [{ labelMarkdown, categoryId }]` under a `Design critique` category (`figma.annotations.addAnnotationCategoryAsync`). Tell the user which you used.
+
+## Files
+- `scripts/figma-audit.js`: deterministic audit (shared byte-for-byte with `drift-detector`).
+- `references/heuristics.md`: the 10 heuristics with what to look for on a static frame.
+- `references/wcag.md`: the success criteria this skill checks, thresholds, and what it can't check.
+- `references/hierarchy.md`: visual hierarchy rules.
+- `references/severity.md`: Nielsen severity scale with calibration examples.
+- `references/comment-format.md`: comment template, tone and examples.

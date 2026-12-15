@@ -1,0 +1,261 @@
+// figma-audit.js: deterministic node-tree audit for a Figma frame.
+// Runs inside the Figma Plugin API via the Figma MCP `use_figma` tool.
+// Usage: replace TARGET_ID below with the frame's node id ("12:34"), then send
+// the whole file as `code`. Read-only: it never mutates the canvas.
+//
+// Shared by the design-critique and drift-detector skills. Keep both copies
+// identical (CI-free repo: `diff` them before committing).
+
+const TARGET_ID = '__TARGET_ID__';
+const AUDIT_VERSION = '1.3.0';
+
+// ---------- helpers ----------
+const root = await figma.getNodeByIdAsync(TARGET_ID);
+if (!root || !('children' in root)) return { error: `Node ${TARGET_ID} not found or has no children` };
+
+const toHex = c => '#' + [c.r, c.g, c.b].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+const lin = x => (x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4));
+const lum = c => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+const ratio = (a, b) => { const [h, l] = [lum(a), lum(b)].sort((x, y) => y - x); return Math.round(((h + 0.05) / (l + 0.05)) * 100) / 100; };
+// Composite then quantize to 8-bit: rendered pixels (and external checkers like axe) see 8-bit colour.
+const q8 = x => Math.round(x * 255) / 255;
+const blend = (fg, a, bg) => ({ r: q8(fg.r * a + bg.r * (1 - a)), g: q8(fg.g * a + bg.g * (1 - a)), b: q8(fg.b * a + bg.b * (1 - a)) });
+const visiblePaints = n => ('fills' in n && Array.isArray(n.fills)) ? n.fills.filter(p => p.visible !== false && (p.opacity ?? 1) > 0) : [];
+const isVisible = n => { for (let x = n; x && x.type !== 'PAGE'; x = x.parent) { if (x.visible === false) return false; } return true; };
+const WEIGHTS = { thin: 100, hairline: 100, 'extra light': 200, 'ultra light': 200, light: 300, regular: 400, normal: 400, book: 400, medium: 500, 'semi bold': 600, semibold: 600, 'demi bold': 600, bold: 700, 'extra bold': 800, 'ultra bold': 800, black: 900, heavy: 900 };
+const weightOf = style => { const s = String(style).toLowerCase().replace(/ ?italic/, '').trim(); return WEIGHTS[s] ?? 400; };
+const insideInstance = n => { for (let x = n.parent; x && x !== root.parent; x = x.parent) { if (x.type === 'INSTANCE') return x; } return null; };
+const path = n => { const p = []; for (let x = n; x && x !== root.parent; x = x.parent) p.unshift(x.name); return p.join(' / '); };
+
+// Effective background behind a node: walk ancestors, composite translucent layers.
+// Returns {color, kind:'solid'|'gradient'|'image'|'unknown', stops?}.
+function backgroundOf(node) {
+  const stack = [];
+  for (let x = node.parent; x && x.type !== 'PAGE'; x = x.parent) {
+    const ps = visiblePaints(x);
+    if (!ps.length) continue;
+    const top = ps[ps.length - 1];
+    if (top.type === 'SOLID') {
+      const a = (top.opacity ?? 1) * (x.opacity ?? 1);
+      stack.push({ c: top.color, a });
+      if (a >= 0.999) break;
+    } else if (top.type.startsWith('GRADIENT')) {
+      return { kind: 'gradient', stops: top.gradientStops.map(s => s.color), owner: x.id };
+    } else if (top.type === 'IMAGE' || top.type === 'VIDEO') {
+      return { kind: 'image', owner: x.id };
+    }
+  }
+  let bg = { r: 1, g: 1, b: 1 }; // canvas default: assume white page
+  for (let i = stack.length - 1; i >= 0; i--) bg = blend(stack[i].c, stack[i].a, bg);
+  return { kind: 'solid', color: bg, assumedWhiteBase: stack.length === 0 || stack[stack.length - 1].a < 0.999 };
+}
+
+// ---------- token inventory (local variables; library vars resolved when bound) ----------
+const localVars = await figma.variables.getLocalVariablesAsync();
+const colorTokens = [], floatTokens = [];
+for (const v of localVars) {
+  const coll = await figma.variables.getVariableCollectionByIdAsync(v.variableCollectionId);
+  const val = v.valuesByMode[coll.defaultModeId];
+  if (v.resolvedType === 'COLOR' && val && 'r' in val) colorTokens.push({ name: v.name, hex: toHex(val), c: val, scopes: v.scopes });
+  if (v.resolvedType === 'FLOAT' && typeof val === 'number') floatTokens.push({ name: v.name, value: val, scopes: v.scopes });
+}
+// Only suggest tokens whose scopes allow this use (text fill / frame fill / shape fill / stroke).
+const scopeFor = (n, field) => field === 'strokes' ? 'STROKE_COLOR' : n.type === 'TEXT' ? 'TEXT_FILL' : (n.type === 'FRAME' || n.type === 'COMPONENT' || n.type === 'INSTANCE') ? 'FRAME_FILL' : 'SHAPE_FILL';
+const nearestColor = (c, scope) => {
+  const ok = t => !scope || t.scopes.includes(scope) || t.scopes.includes('ALL_SCOPES') || (scope !== 'STROKE_COLOR' && t.scopes.includes('ALL_FILLS'));
+  let pool = colorTokens.filter(ok); const scopeFallback = pool.length === 0; if (scopeFallback) pool = colorTokens;
+  let best = null;
+  for (const t of pool) { const d = Math.hypot(c.r - t.c.r, c.g - t.c.g, c.b - t.c.b) * 255; if (!best || d < best.d) best = { name: t.name, hex: t.hex, d: Math.round(d * 10) / 10 }; }
+  if (best && scopeFallback) best.scopeFallback = true;
+  return best;
+};
+const nearestFloat = (n, scope) => {
+  const pool = floatTokens.filter(t => !scope || t.scopes.includes(scope) || t.scopes.includes('ALL_SCOPES'));
+  let best = null; for (const t of pool) { const d = Math.abs(n - t.value); if (!best || d < best.d) best = { name: t.name, value: t.value, d }; }
+  // Equidistant between two scale steps (e.g. 6 between 4 and 8): not a safe snap.
+  if (best && best.d > 0 && pool.some(t => t.name !== best.name && Math.abs(n - t.value) === best.d && t.value !== best.value)) best.tie = true;
+  return best;
+};
+
+// ---------- walk ----------
+// Manual recursive walk: in the MCP runtime, findAll() does not descend into
+// instance sublayers, which hides instance text (e.g. button labels) from contrast checks.
+const all = [];
+(function walk(n) { if (n.visible === false) return; all.push(n); if ('children' in n) for (const c of n.children) walk(c); })(root);
+const texts = [], targets = [], fields = [], drift = [];
+let checkable = 0, bound = 0, instances = 0, detached = 0, instancesWithRawOverrides = 0;
+const overrideMap = new Map(); // nodeId -> Set(fields) for instance overrides
+
+const rawInstances = new Set();
+for (const n of all) if (n.type === 'INSTANCE') {
+  instances++;
+  for (const o of n.overrides || []) overrideMap.set(o.id, new Set(o.overriddenFields));
+}
+
+const boundVarIds = new Set();
+const checkPaints = (n, field, styleId) => {
+  const paints = (n[field] || []).filter(p => p.visible !== false);
+  const unbound = [];
+  for (const p of paints) {
+    if (p.type !== 'SOLID') continue;
+    checkable++;
+    if (p.boundVariables && p.boundVariables.color) { bound++; boundVarIds.add(p.boundVariables.color.id); continue; }
+    if (styleId && styleId !== '' && styleId !== figma.mixed) { bound++; continue; }
+    unbound.push(p);
+  }
+  if (!unbound.length) return false;
+  const near = nearestColor(unbound[0].color, scopeFor(n, field));
+  drift.push({ rule: 'hardcoded-color', nodeId: n.id, path: path(n), field, value: toHex(unbound[0].color), unboundPaints: unbound.length, otherValues: unbound.slice(1).map(p => toHex(p.color)), nearestToken: near, exactTokenMatch: !!near && near.d < 1 });
+  return true;
+};
+const SPACING = ['itemSpacing', 'counterAxisSpacing', 'paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom'];
+const RADII = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'];
+const checkNums = (n, props, rule, scope) => {
+  const byValue = new Map(); // value -> unbound fields (one finding per layer+value, every field listed)
+  for (const p of props) {
+    if (!(p in n) || typeof n[p] !== 'number' || n[p] === 0) continue;
+    if (p === 'counterAxisSpacing' && n.layoutWrap !== 'WRAP') continue;
+    checkable++;
+    const bv = n.boundVariables && n.boundVariables[p];
+    if (bv) { bound++; boundVarIds.add((Array.isArray(bv) ? bv[0] : bv).id); continue; }
+    if (!byValue.has(n[p])) byValue.set(n[p], []);
+    byValue.get(n[p]).push(p);
+  }
+  for (const [value, fields] of byValue) {
+    drift.push({ rule, nodeId: n.id, path: path(n), field: fields[0], fields, value, nearestToken: nearestFloat(value, scope), onScale: floatTokens.some(t => t.value === value && (!scope || t.scopes.includes(scope) || t.scopes.includes('ALL_SCOPES'))) });
+  }
+  return byValue.size > 0;
+};
+
+for (const n of all) {
+  const inst = insideInstance(n);
+  // Inside an instance (or on the instance itself), only overridden fields are
+  // this frame's responsibility; everything else is the main component's.
+  const scoped = inst || n.type === 'INSTANCE';
+  const ov = overrideMap.get(n.id) || new Set();
+  const own = f => !scoped || ov.has(f);
+
+  // --- detached instances ---
+  if (n.type === 'FRAME' && n.detachedInfo) {
+    detached++;
+    drift.push({ rule: 'detached-instance', nodeId: n.id, path: path(n), detachedFrom: n.detachedInfo });
+  }
+
+  // --- token binding ---
+  let raw = false;
+  if (own('fills') && 'fills' in n && n.fills !== figma.mixed) raw = checkPaints(n, 'fills', n.fillStyleId) || raw;
+  if (own('strokes') && 'strokes' in n) raw = checkPaints(n, 'strokes', n.strokeStyleId) || raw;
+  if (n.type === 'FRAME' || n.type === 'COMPONENT' || n.type === 'INSTANCE') {
+    if (n.layoutMode && n.layoutMode !== 'NONE') raw = checkNums(n, SPACING.filter(own), 'hardcoded-spacing', 'GAP') || raw;
+    raw = checkNums(n, RADII.filter(f => own(f) || own('cornerRadius')), 'hardcoded-radius', 'CORNER_RADIUS') || raw;
+  }
+  if (raw && n.type === 'INSTANCE') rawInstances.add(n.id);
+  if (raw && inst) rawInstances.add(inst.id);
+
+  // --- text: contrast, size, hierarchy data ---
+  if (n.type === 'TEXT') {
+    const fills = visiblePaints(n).filter(p => p.type === 'SOLID');
+    const size = n.fontSize === figma.mixed ? Math.min(...n.getStyledTextSegments(['fontSize']).map(s => s.fontSize)) : n.fontSize;
+    const style = n.fontName === figma.mixed ? n.getStyledTextSegments(['fontName'])[0].fontName.style : n.fontName.style;
+    const weight = weightOf(style);
+    const large = size >= 24 || (size >= 18.66 && weight >= 700);
+    const bg = backgroundOf(n);
+    const rec = { nodeId: n.id, path: path(n), text: n.characters.slice(0, 80), size, weight, large, y: Math.round(n.absoluteBoundingBox?.y ?? 0) };
+    if (fills.length) {
+      const fgPaint = fills[fills.length - 1];
+      const a = (fgPaint.opacity ?? 1) * (n.opacity ?? 1);
+      if (bg.kind === 'solid') {
+        const fg = blend(fgPaint.color, a, bg.color);
+        rec.fg = toHex(fg); rec.bg = toHex(bg.color); rec.contrast = ratio(fg, bg.color);
+        rec.required = large ? 3 : 4.5; rec.contrastPass = rec.contrast >= rec.required;
+        if (bg.assumedWhiteBase) rec.bgNote = 'no opaque ancestor fill; assumed white page';
+      } else if (bg.kind === 'gradient') {
+        const rs = bg.stops.map(s => ratio(blend(fgPaint.color, a, s), s));
+        rec.fg = toHex(fgPaint.color); rec.bg = 'gradient'; rec.contrast = Math.min(...rs); rec.required = large ? 3 : 4.5; rec.contrastPass = rec.contrast >= rec.required;
+        rec.bgNote = 'worst-case across gradient stops';
+      } else { rec.bg = bg.kind; rec.contrast = null; rec.bgNote = 'image/unknown background: verify visually from screenshot'; }
+    }
+    texts.push(rec);
+  }
+
+  // --- touch targets ---
+  const nm = n.name.toLowerCase();
+  const mainName = n.type === 'INSTANCE' ? ((await n.getMainComponentAsync())?.parent?.type === 'COMPONENT_SET' ? (await n.getMainComponentAsync()).parent.name : (await n.getMainComponentAsync())?.name || '').toLowerCase() : '';
+  const interactive = /\b(button|btn|close|back|menu|icon ?button|link|checkbox|radio|switch|toggle|tab|chip|cta)\b/.test(nm + ' ' + mainName) || (n.reactions && n.reactions.length > 0);
+  if (interactive && n.type !== 'TEXT' && !insideInstance(n) && n.absoluteBoundingBox) {
+    const { width: w, height: h } = n.absoluteBoundingBox;
+    targets.push({ nodeId: n.id, path: path(n), w: Math.round(w), h: Math.round(h), passes_2_5_8: w >= 24 && h >= 24, meets44: w >= 44 && h >= 44 });
+  }
+
+  // --- form fields: visible label present? ---
+  if (n.type === 'INSTANCE' && /(field|input|select|textarea|combobox)/.test(nm + ' ' + mainName)) {
+    const labels = n.findAll(c => c.type === 'TEXT' && /label/i.test(c.name));
+    const visibleLabel = labels.some(l => isVisible(l) && l.characters.trim().length > 0);
+    const strokeColors = n.findAll(c => 'strokes' in c && Array.isArray(c.strokes)).flatMap(c => c.strokes.filter(s => s.type === 'SOLID' && s.visible !== false).map(s => toHex(s.color)));
+    // WCAG 1.4.11: the field boundary (first visible solid stroke) against what's outside it.
+    let border = null;
+    const stroked = n.findAll(c => 'strokes' in c && Array.isArray(c.strokes) && c.strokes.some(s => s.type === 'SOLID' && s.visible !== false))[0];
+    if (stroked) {
+      const sp = stroked.strokes.filter(s => s.type === 'SOLID' && s.visible !== false).pop();
+      const outside = backgroundOf(stroked);
+      if (outside.kind === 'solid') { const sc = blend(sp.color, (sp.opacity ?? 1), outside.color); border = { nodeId: stroked.id, stroke: toHex(sc), against: toHex(outside.color), contrast: ratio(sc, outside.color), pass_1_4_11: ratio(sc, outside.color) >= 3 }; }
+    }
+    fields.push({ nodeId: n.id, path: path(n), visibleLabel, labelText: labels.map(l => l.characters).join(' | '), strokeColors, border });
+  }
+}
+instancesWithRawOverrides = rawInstances.size;
+const mainComponents = new Map();
+for (const n of all) if (n.type === 'INSTANCE' && !insideInstance(n)) {
+  const mc = await n.getMainComponentAsync(); if (!mc) continue;
+  const owner = mc.parent && mc.parent.type === 'COMPONENT_SET' ? mc.parent : mc;
+  if (!mainComponents.has(owner.id)) mainComponents.set(owner.id, { id: owner.id, name: owner.name, key: owner.key, remote: owner.remote, instances: 0 });
+  mainComponents.get(owner.id).instances++;
+}
+const sources = new Map();
+for (const id of boundVarIds) {
+  const v = await figma.variables.getVariableByIdAsync(id); if (!v) continue;
+  const c = await figma.variables.getVariableCollectionByIdAsync(v.variableCollectionId);
+  const k = c ? c.id : v.variableCollectionId;
+  if (!sources.has(k)) sources.set(k, { collection: c ? c.name : '(unknown)', remote: v.remote, variablesUsed: 0 });
+  sources.get(k).variablesUsed++;
+}
+
+// ---------- derived checks ----------
+const sortedTexts = [...texts].sort((a, b) => a.y - b.y);
+// Header region = text above the first form field or full-width-ish control.
+// Small chrome (close/back icons) is ignored so it can't hide the header.
+const byId = id => all.find(n => n.id === id);
+const bigControls = [...targets.filter(t => t.w >= root.width * 0.5), ...fields].map(t => byId(t.nodeId)?.absoluteBoundingBox?.y ?? Infinity);
+const firstControlY = Math.min(...bigControls);
+const headerTexts = sortedTexts.filter(t => t.y < firstControlY && t.size >= 12 && t.text.trim().length > 2 && !byId(t.nodeId)?.parent?.name?.match(/top bar|nav|status/i));
+let hierarchy = null;
+if (headerTexts.length >= 2) {
+  const first = headerTexts[0];
+  const louder = headerTexts.slice(1).filter(t => t.size > first.size || (t.size === first.size && t.weight > first.weight));
+  hierarchy = { headingCandidate: first.nodeId, headingSize: first.size, headingWeight: first.weight, louderBelow: louder.map(t => ({ nodeId: t.nodeId, size: t.size, weight: t.weight, text: t.text })) };
+}
+
+const tokenCoverage = checkable ? bound / checkable : 1;
+const componentIntegrity = (instances + detached) ? 1 - detached / (instances + detached) : 1;
+const overrideHygiene = instances ? 1 - instancesWithRawOverrides / instances : 1;
+
+return {
+  auditVersion: AUDIT_VERSION, target: { id: root.id, name: root.name, w: Math.round(root.width), h: Math.round(root.height) },
+  critique: {
+    contrastFailures: texts.filter(t => t.contrastPass === false),
+    contrastUnverifiable: texts.filter(t => t.contrast === null),
+    smallText: texts.filter(t => t.size < 12),
+    targetsUnder24: targets.filter(t => !t.passes_2_5_8),
+    targetsUnder44: targets.filter(t => t.passes_2_5_8 && !t.meets44),
+    fieldsWithoutVisibleLabel: fields.filter(f => !f.visibleLabel),
+    fieldBordersUnder3: fields.filter(f => f.border && !f.border.pass_1_4_11).map(f => ({ nodeId: f.nodeId, ...f.border })),
+    fields,
+    hierarchy,
+    textsInReadingOrder: sortedTexts.map(({ nodeId, text, size, weight, contrast }) => ({ nodeId, text, size, weight, contrast })),
+  },
+  drift: {
+    metrics: { boundVariableSources: [...sources.values()], checkable, bound, tokenCoverage: +tokenCoverage.toFixed(4), instances, detached, componentIntegrity: +componentIntegrity.toFixed(4), instancesWithRawOverrides, overrideHygiene: +overrideHygiene.toFixed(4) },
+    findings: drift,
+    mainComponents: [...mainComponents.values()],
+  },
+};

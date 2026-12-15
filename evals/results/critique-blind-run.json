@@ -1,0 +1,31 @@
+{
+  "frames": [
+    {
+      "frameId": "3:3",
+      "findings": [
+        {"nodeId": "3:21", "rule": "1.4.3", "severity": 4, "summary": "Continue label #FFFFFF on #60A5FA = 2.54:1 (needs 4.5:1); primary CTA reads as disabled (H1). Fill is a hardcoded override of color/brand/primary. Merged sublayer I3:21;1:20.", "source": "script", "posted": true, "commentUuid": "2013b4ea-5b01-4f09-b1af-1b4da280c2de"},
+        {"nodeId": "3:5", "rule": "2.5.8", "severity": 3, "summary": "Close target 20x20 (<24x24), only exit from the screen.", "source": "script", "posted": true, "commentUuid": "f71d2d3e-b12b-4aa2-84cb-1d26d12713d2"},
+        {"nodeId": "3:8", "rule": "1.4.3", "severity": 3, "summary": "Subheading #9CA3AF on #FFFFFF = 2.54:1 (needs 4.5:1); merged with hierarchy inversion (20px/600 louder than heading 3:7 at 16px/400).", "source": "script", "posted": true, "commentUuid": "b171f60a-b4d1-498d-9f5b-7d443b65deca"},
+        {"nodeId": "3:16", "rule": "3.3.2", "severity": 3, "summary": "Password field has no visible label; placeholder-only (H6).", "source": "script", "posted": true, "commentUuid": "7d9e5c66-c6d6-4ffa-96f1-d109698a4514"},
+        {"nodeId": "3:12", "rule": "1.4.1", "severity": 3, "summary": "Email error state shown only by red border #B91C1C; no adjacent message or icon.", "source": "judgment", "posted": true, "commentUuid": "0d0e4e68-9457-4e35-8afa-da63d975f2a7"},
+        {"nodeId": "3:20", "rule": "H9", "severity": 3, "summary": "ERR_422_VALIDATION is an internal code (H2) with no cause/fix, and sits under Password while the failing field is Email.", "source": "judgment", "posted": true, "commentUuid": "ee1316db-eaa5-4e0e-b598-36228292f472"},
+        {"nodeId": "3:23", "rule": "H5", "severity": 3, "summary": "Delete account is a full-width primary-styled button directly under Continue on a sign-up screen.", "source": "judgment", "posted": true, "commentUuid": "24d4980e-6196-43f7-8662-5f647d687739"},
+        {"nodeId": "3:29", "rule": "H3", "severity": 2, "summary": "Consent fine print is 10px (<12px, script) and bundles Terms/Privacy with marketing-email consent.", "source": "script", "posted": true, "commentUuid": "67b431b6-7567-4a05-889c-1da98b96c941"},
+        {"nodeId": "3:9", "rule": "H8", "severity": 2, "summary": "Promo banner 'Get 20% off' interrupts the sign-up task; also hardcoded #F5F6F8 fill and 6px radius.", "source": "judgment", "posted": true, "commentUuid": "ddb2e869-e630-4cf0-901f-c9f43e80f5ad"},
+        {"nodeId": "3:27", "rule": "H8", "severity": 2, "summary": "Sign in instead is a third brand-filled button (competing primaries); also a detached Button at hug width (H4).", "source": "judgment", "posted": true, "commentUuid": "6b88230d-d61a-439b-bdac-edd45548eb4b"},
+        {"nodeId": "3:21", "rule": "2.5.8", "severity": 1, "summary": "Advisory: buttons 3:21, 3:23, 3:27 are 43px tall (<44 platform norm, pass 2.5.8). Listed in summary only (same nodes already have comments).", "source": "script", "posted": false, "commentUuid": ""}
+      ],
+      "summaryComment": "ce1f5ce4-462b-42a6-8902-74496855893a",
+      "unverifiable": ["Focus order / focus visible", "Screen-reader names (4.1.2)", "Error behaviour on submit", "Whether Delete account has a confirmation step", "No image backgrounds present (contrastUnverifiable empty)"]
+    },
+    {
+      "frameId": "3:30",
+      "findings": [
+        {"nodeId": "3:42", "rule": "2.5.8", "severity": 1, "summary": "Advisory only: Sign in button 342x43, 1px under 44px platform norm; passes 2.5.8. Mentioned in summary, not pinned.", "source": "script", "posted": false, "commentUuid": ""}
+      ],
+      "summaryComment": "39b02617-1d29-444b-a473-6f1ef46b2301",
+      "unverifiable": ["Whether 'Reset it by email' (3:44) is a link: styled as plain body text, no prototype reaction", "Error and loading states", "Focus order / focus visible", "Screen-reader names", "No image backgrounds present"]
+    }
+  ],
+  "issues": "1) severity.md lists 'targets 24-43px' as S2, while wcag.md says targets <44 are advisory; with 'sort by audit-measured before judgment' these script S2 advisories would outrank real judgment S2s and push them past the cap. I demoted them to S1/summary-only; the skill should say explicitly. 2) The step-5 merge rule (merge findings on the same node) plus the fingerprint having one rule-id leaves unclear which rule-id to use for merged comments (I used the stronger rule); hierarchy has no rule-id for a merged hierarchy+contrast comment. 3) Summary format says 'Pinned the top <cap>' even when fewer than cap exist or when zero issues; no guidance for a clean frame (I posted a summary with 0 issues). 4) The summaryComment field in the output shape is ambiguous (text vs uuid); I stored the uuid. 5) Severity modifier '+1 on primary path' is ambiguous for e.g. Email color-only error (base severity for 1.4.1 not in the calibration table). 6) The comment-format example for Continue matches this file's data byte-for-byte, so my posted comment duplicates the reference example; fine, but it means the example leaks the expected answer. 7) Script mislabels 3:16 instance: componentProperties show Label='Email' while the Label layer is absent; script correctly flags no visible label. 8) Step 6.3 calls figma.comments.reply but the skill never verifies it exists; not exercised here (no prior comments). figma.comments.create worked; no fallback to annotations needed. 9) The skill says Figma comments must be under 60 words; a couple of mine (3:8) are near the limit, and 'one issue per comment' conflicts with the merge-on-same-node rule."
+}
