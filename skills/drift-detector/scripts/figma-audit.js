@@ -7,7 +7,10 @@
 // identical (CI-free repo: `diff` them before committing).
 
 const TARGET_ID = '__TARGET_ID__';
-const AUDIT_VERSION = '1.3.0';
+const AUDIT_VERSION = '1.4.0';
+// Return-size budget. Metrics are always complete; long finding lists are capped
+// (most severe kept) and every cut is reported in `truncation`. Never silent.
+const OUTPUT_BUDGET_BYTES = 60000;
 
 // ---------- helpers ----------
 const root = await figma.getNodeByIdAsync(TARGET_ID);
@@ -224,7 +227,8 @@ for (const id of boundVarIds) {
 const sortedTexts = [...texts].sort((a, b) => a.y - b.y);
 // Header region = text above the first form field or full-width-ish control.
 // Small chrome (close/back icons) is ignored so it can't hide the header.
-const byId = id => all.find(n => n.id === id);
+const nodeById = new Map(all.map(n => [n.id, n]));
+const byId = id => nodeById.get(id);
 const bigControls = [...targets.filter(t => t.w >= root.width * 0.5), ...fields].map(t => byId(t.nodeId)?.absoluteBoundingBox?.y ?? Infinity);
 const firstControlY = Math.min(...bigControls);
 const headerTexts = sortedTexts.filter(t => t.y < firstControlY && t.size >= 12 && t.text.trim().length > 2 && !byId(t.nodeId)?.parent?.name?.match(/top bar|nav|status/i));
@@ -232,30 +236,65 @@ let hierarchy = null;
 if (headerTexts.length >= 2) {
   const first = headerTexts[0];
   const louder = headerTexts.slice(1).filter(t => t.size > first.size || (t.size === first.size && t.weight > first.weight));
-  hierarchy = { headingCandidate: first.nodeId, headingSize: first.size, headingWeight: first.weight, louderBelow: louder.map(t => ({ nodeId: t.nodeId, size: t.size, weight: t.weight, text: t.text })) };
+  hierarchy = { headingCandidate: first.nodeId, headingSize: first.size, headingWeight: first.weight, louderBelowCount: louder.length, louderBelow: louder.slice(0, 10).map(t => ({ nodeId: t.nodeId, size: t.size, weight: t.weight, text: t.text })) };
 }
 
 const tokenCoverage = checkable ? bound / checkable : 1;
 const componentIntegrity = (instances + detached) ? 1 - detached / (instances + detached) : 1;
 const overrideHygiene = instances ? 1 - instancesWithRawOverrides / instances : 1;
 
-return {
-  auditVersion: AUDIT_VERSION, target: { id: root.id, name: root.name, w: Math.round(root.width), h: Math.round(root.height) },
+const clip = (str, n) => (typeof str === 'string' && str.length > n ? str.slice(0, n - 1) + '…' : str);
+const slim = r => ({ ...r, path: clip(r.path, 120), text: clip(r.text, 60) });
+const result = {
+  auditVersion: AUDIT_VERSION, target: { id: root.id, name: root.name, w: Math.round(root.width), h: Math.round(root.height), nodesWalked: all.length },
   critique: {
-    contrastFailures: texts.filter(t => t.contrastPass === false),
-    contrastUnverifiable: texts.filter(t => t.contrast === null),
-    smallText: texts.filter(t => t.size < 12),
-    targetsUnder24: targets.filter(t => !t.passes_2_5_8),
-    targetsUnder44: targets.filter(t => t.passes_2_5_8 && !t.meets44),
-    fieldsWithoutVisibleLabel: fields.filter(f => !f.visibleLabel),
+    contrastFailures: texts.filter(t => t.contrastPass === false).sort((a, b) => a.contrast - b.contrast).map(slim),
+    contrastUnverifiable: texts.filter(t => t.contrast === null).map(slim),
+    smallText: texts.filter(t => t.size < 12).sort((a, b) => a.size - b.size).map(slim),
+    targetsUnder24: targets.filter(t => !t.passes_2_5_8).sort((a, b) => Math.min(a.w, a.h) - Math.min(b.w, b.h)).map(slim),
+    targetsUnder44: targets.filter(t => t.passes_2_5_8 && !t.meets44).map(slim),
+    fieldsWithoutVisibleLabel: fields.filter(f => !f.visibleLabel).map(slim),
     fieldBordersUnder3: fields.filter(f => f.border && !f.border.pass_1_4_11).map(f => ({ nodeId: f.nodeId, ...f.border })),
-    fields,
+    fields: fields.map(slim),
     hierarchy,
-    textsInReadingOrder: sortedTexts.map(({ nodeId, text, size, weight, contrast }) => ({ nodeId, text, size, weight, contrast })),
+    textsInReadingOrder: sortedTexts.map(({ nodeId, text, size, weight, contrast }) => ({ nodeId, text: clip(text, 60), size, weight, contrast })),
   },
   drift: {
     metrics: { boundVariableSources: [...sources.values()], checkable, bound, tokenCoverage: +tokenCoverage.toFixed(4), instances, detached, componentIntegrity: +componentIntegrity.toFixed(4), instancesWithRawOverrides, overrideHygiene: +overrideHygiene.toFixed(4) },
-    findings: drift,
+    // Most actionable first: detached, then colour, radius, spacing.
+    findings: drift.map(slim).sort((a, b) => ['detached-instance', 'hardcoded-color', 'hardcoded-radius', 'hardcoded-spacing'].indexOf(a.rule) - ['detached-instance', 'hardcoded-color', 'hardcoded-radius', 'hardcoded-spacing'].indexOf(b.rule)),
+    findingCounts: drift.reduce((m, d) => (m[d.rule] = (m[d.rule] || 0) + 1, m), {}),
     mainComponents: [...mainComponents.values()],
   },
 };
+
+// ---------- size guard ----------
+const bytes = o => unescape(encodeURIComponent(JSON.stringify(o))).length;
+const fullBytes = bytes(result);
+if (fullBytes > OUTPUT_BUDGET_BYTES) {
+  // Add the truncation block first, so its own size counts against the budget.
+  const omitted = {};
+  const childFrames = ('children' in root ? root.children : []).filter(c => ['FRAME', 'SECTION', 'COMPONENT', 'INSTANCE', 'GROUP'].includes(c.type)).slice(0, 50).map(c => ({ id: c.id, name: clip(c.name, 60), type: c.type }));
+  result.truncation = {
+    budgetBytes: OUTPUT_BUDGET_BYTES, fullBytes, finalBytes: 0, omitted,
+    note: 'Metrics and findingCounts are complete. Lists were capped, most severe kept. For full lists, re-run this script on each child frame below and merge.',
+    childFrames,
+  };
+  const cap = (sec, key, n) => {
+    const arr = result[sec][key]; if (!Array.isArray(arr) || arr.length <= n) return;
+    const k = `${sec}.${key}`; omitted[k] = (omitted[k] || 0) + (arr.length - n); result[sec][key] = arr.slice(0, n);
+  };
+  // Least important first: reading-order dump and raw field list, then advisories, then findings.
+  const steps = [
+    () => { cap('critique', 'textsInReadingOrder', 40); cap('critique', 'fields', 20); },
+    () => { cap('critique', 'targetsUnder44', 10); cap('critique', 'contrastUnverifiable', 20); cap('drift', 'mainComponents', 30); },
+    ...[100, 50, 25, 10].map(n => () => { for (const [s2, k] of [['drift', 'findings'], ['critique', 'contrastFailures'], ['critique', 'smallText'], ['critique', 'targetsUnder24'], ['critique', 'fieldsWithoutVisibleLabel'], ['critique', 'fieldBordersUnder3']]) cap(s2, k, n); }),
+    () => { cap('critique', 'textsInReadingOrder', 0); cap('critique', 'fields', 0); },
+  ];
+  for (const step of steps) { step(); if (bytes(result) <= OUTPUT_BUDGET_BYTES) break; }
+  // Two passes: writing the number can change its own digit count.
+  result.truncation.finalBytes = bytes(result);
+  result.truncation.finalBytes = bytes(result);
+  if (result.truncation.finalBytes > OUTPUT_BUDGET_BYTES) result.truncation.warning = 'Still over budget after maximum capping: audit child frames individually.';
+}
+return result;

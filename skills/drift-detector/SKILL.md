@@ -30,6 +30,8 @@ Read `scripts/figma-audit.js`, replace `__TARGET_ID__` with the node id, and sen
 
 **Instance scoping (important):** inside an instance, only **overridden** fields count against this frame (`instance.overrides`). Unbound values inherited from the main component are the component's debt. Report them separately only if the user audits the library itself.
 
+**Large frames:** the return is capped at ~60 KB. If there's a `truncation` block, `metrics` and `findingCounts` are complete, so **the score is exact**, but the fix list is partial. For a full fix list, re-run on each id in `truncation.childFrames` and merge. Never present a truncated fix list as complete; state how many findings were omitted.
+
 Each finding carries `nearestToken` (scope-compatible tokens only), `fields` (every unbound field on that layer with that value) and `onScale`. Sort fixes into buckets:
 - **rebind**: colour Δ < 1 (RGB distance ×255), or number exactly on the scale → same value, just unbound.
 - **snap**: colour Δ ≤ 6, or number within 2 of **exactly one** nearest token → almost certainly the intent.
@@ -59,7 +61,7 @@ Grades: 90–100 healthy · 75–89 drifting · 50–74 at risk · <50 off-syste
 ### 5. Report
 Write the report as Markdown (template: `references/report-template.md`). Put it where the user asks; default `./drift-report-<frame-name>-<YYYY-MM-DD>.md`. Always record the weights used. It includes the score, the metric table with raw counts, the fix list grouped rebind / snap / decide, each finding with a node link `https://www.figma.com/design/<fileKey>?node-id=<id with : → ->`, the Code Connect status, and the audit script version.
 
-Optionally (ask first), pin one Figma comment on the frame with the score and the top 3 fixes, using the `dc:`-style fingerprint `dd:summary:<frameId>` so re-runs update it instead of stacking.
+Optionally, and only after the user approves the exact text, pin one Figma comment on the frame with the score and the top 3 fixes, using the `dc:`-style fingerprint `dd:summary:<frameId>` so re-runs update it instead of stacking.
 
 ## Boundaries
 - Read-only. Never rebind or reattach anything unless the user asks. If they do, do it in a separate step and re-run the audit to show the score change.
