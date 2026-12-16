@@ -52,25 +52,23 @@ The Figma skills need the [Figma MCP server](https://help.figma.com/hc/en-us/art
 
 ### 🔍 Critique Division
 
-| Skill | Specialty | When to Use | Status |
-|---|---|---|---|
-| 🧐 [Design Critique](critique/design-critique/SKILL.md) | WCAG 2.2 AA, Nielsen's 10 heuristics and visual hierarchy, with measured contrast and target sizes; pins severity-ranked comments on the exact layers | A screen needs review before handoff, an accessibility check, or "what's wrong with this design?" | ✅ Ready |
+| Skill | Specialty | When to Use |
+|---|---|---|
+| 🧐 [Design Critique](critique/design-critique/SKILL.md) | WCAG 2.2 AA, Nielsen's 10 heuristics and visual hierarchy, with measured contrast and target sizes; pins severity-ranked comments on the exact layers | A screen needs review before handoff, an accessibility check, or "what's wrong with this design?" |
 
 ### 🧱 Design Systems Division
 
-| Skill | Specialty | When to Use | Status |
-|---|---|---|---|
-| 📐 [Drift Detector](design-systems/drift-detector/SKILL.md) | Detached instances, unbound colours/spacing/radii, raw instance overrides, Code Connect mismatches; a reproducible health score and a reset / rebind / snap / decide fix list | Design-system audits, token-coverage checks, "are we using our components?" | ✅ Ready |
-| 🧩 [Edge-State Generator](design-systems/edge-state-generator/SKILL.md) | Builds empty, loading, error, offline, permission-denied and long-content frames from your own components, never fakes a missing one, then checks each for unbound values, clipped or colliding text and contrast | A happy-path screen is done and the other states aren't | ✅ Ready |
+| Skill | Specialty | When to Use |
+|---|---|---|
+| 📐 [Drift Detector](design-systems/drift-detector/SKILL.md) | Detached instances, unbound colours/spacing/radii, raw instance overrides, Code Connect mismatches; a reproducible health score and a reset / rebind / snap / decide fix list | Design-system audits, token-coverage checks, "are we using our components?" |
+| 🧩 [Edge-State Generator](design-systems/edge-state-generator/SKILL.md) | Builds empty, loading, error, offline, permission-denied and long-content frames from your own components, never fakes a missing one, then checks each for unbound values, clipped or colliding text and contrast | A happy-path screen is done and the other states aren't |
 
 ### 🧪 Research Division
 
-| Skill | Specialty | When to Use | Status |
-|---|---|---|---|
-| 🗂️ [Research Synthesis](research/research-synthesis/SKILL.md) | Interview transcripts → FigJam affinity map; every quote verified verbatim against its transcript, findings vs. signals counted by script, and the finished board read back and checked against the synthesis | After a round of user interviews | ✅ Ready |
-| 🔭 [Competitive Teardown](research/competitive-teardown/SKILL.md) | Dated captures of competitor pricing and onboarding pages, saved byte for byte; every plan and pattern quotes the page and is checked by script; a deterministic diff for weekly monitoring | Competitor analysis, pattern libraries, tracking pricing changes | ✅ Ready |
-
-**✅ Ready**: run end to end by a fresh agent on test material with planted problems and an answer key written in advance, and fixed until it passed.
+| Skill | Specialty | When to Use |
+|---|---|---|
+| 🗂️ [Research Synthesis](research/research-synthesis/SKILL.md) | Interview transcripts → FigJam affinity map; every quote verified verbatim against its transcript, findings vs. signals counted by script, and the finished board read back and checked against the synthesis | After a round of user interviews |
+| 🔭 [Competitive Teardown](research/competitive-teardown/SKILL.md) | Dated captures of competitor pricing and onboarding pages, saved byte for byte; every plan and pattern quotes the page and is checked by script; a deterministic diff for weekly monitoring | Competitor analysis, pattern libraries, tracking pricing changes |
 
 ---
 
