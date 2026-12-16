@@ -34,7 +34,7 @@ def get(url):
 def apple(app_id, country="us", pages=10):
     out = []
     for p in range(1, pages + 1):
-        raw = get(f"https://itunes.apple.com/{country}/rss/customerreviews/page={p}/id={app_id}/sortby=mostrecent/json")
+        raw = get(f"https://itunes.apple.com/{country}/rss/customerreviews/page={p}/id={app_id}/sortBy=mostRecent/json")
         try: entries = json.loads(raw)["feed"].get("entry", [])
         except Exception: break
         if isinstance(entries, dict): entries = [entries]

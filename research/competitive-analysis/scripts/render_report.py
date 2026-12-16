@@ -50,6 +50,7 @@ def pointer(obj, p):
 def fmt(v):
     if isinstance(v, float): return f"{v:.2f}".rstrip("0").rstrip(".") if v != int(v) else str(int(v))
     if isinstance(v, bool): return "yes" if v else "no"
+    if isinstance(v, list): return " / ".join(str(x) for x in v)
     return str(v)
 
 class Data:
@@ -77,6 +78,9 @@ class Data:
             c = self.claims[ref]
             return fmt(c["quotes"][0]["evidence"]) if field == "quote" else fmt(c[field])
         if kind == "analysis": return fmt(pointer(self.A, rest))
+        if kind == "cap":  # cap:<competitor>:/json/pointer/into/capture.json, e.g. a stopped step's url or reason
+            comp, _, ptr = rest.partition(":/")
+            return fmt(pointer(self.caps[comp][0], "/" + ptr))
         if kind in ("capture", "history"):
             key, _, field = rest.rpartition(":")
             C = self.caps[key][0]
@@ -131,6 +135,12 @@ class Report:
                 out.append(f'<a class="evl n" href="#ev{i}" data-claim="{esc(r)}" aria-label="Evidence {i}">{i}</a>')
         return f'<sup class="cites">{"".join(out)}</sup>' if out else ""
 
+    @staticmethod
+    def gap_ptrs(C):
+        """JSON pointers to every not_captured entry, on the capture itself and on its steps."""
+        return [f"/not_captured/{j}" for j in range(len(C.get("not_captured", [])))] + \
+               [f"/steps/{i}/not_captured/{j}" for i, st in enumerate(C.get("steps", [])) for j in range(len(st.get("not_captured", [])))]
+
     def val(self, src, cls="v"):
         return f'<span class="{cls}" data-src="{esc(src)}">{esc(self.D.resolve(src))}</span>'
 
@@ -179,7 +189,7 @@ class Report:
         for k in A.get("kits", []):
             a = answers.get(k["id"], {})
             word, fp = self.confidence(a.get("claims", []))
-            kits.append(f'<li><p class="kq">{esc(k["question"])}</p><p class="ka">{self.prose(a.get("answer", "Not answered."), skip=a.get("claims", []))}{self.cite(a.get("claims", []))}</p>'
+            kits.append(f'<li><p class="kq">{esc(k["question"])}</p><p class="ka">{self.prose(a.get("answer", "Not answered."), skip=a.get("claims", []))}{self.cite([r for r in a.get("claims", []) if "{" + r + "}" not in a.get("answer", "")])}</p>'
                         f'<p class="kc"><span class="conf c-{esc(word.split()[0])}">{esc(word.capitalize())}</span>'
                         + (' <span class="chip">first-party evidence only</span>' if fp else "")
                         + f' <span class="kd">Decides: {self.prose(k.get("decision", ""))}</span></p></li>')
@@ -214,13 +224,13 @@ class Report:
             plans = [(r, x) for r, x in cl if x.get("kind") == "plan"]
             if plans: rows.append("<dt>Prices</dt><dd>" + "; ".join(f'{esc(x.get("name"))} {self.val(f"claim:{r}:price")}{self.cite([r])}' for r, x in plans) + "</dd>")
             trust = [(r, x) for r, x in cl if x.get("kind") == "feature" and x.get("dimension") == "trust"]
-            if trust: rows.append("<dt>Trust</dt><dd>" + "; ".join(f'{esc(x.get("feature"))}: {self.val(f"claim:{r}:status")}' + (f' ({self.val(f"claim:{r}:tier")})' if x.get("tier") else "") + self.cite([r]) for r, x in trust) + "</dd>")
+            if trust: rows.append("<dt>Trust</dt><dd>" + "; ".join(f'{self.val(f"claim:{r}:feature", "t")}: {self.val(f"claim:{r}:status")}' + (f' ({self.val(f"claim:{r}:tier")})' if x.get("tier") else "") + self.cite([r]) for r, x in trust) + "</dd>")
             th = [(r, x) for r, x in cl if x.get("kind") == "theme"]
             if th: rows.append("<dt>Customers say</dt><dd>" + "; ".join(f'{esc(x["theme"].replace("_", " "))}: {self.val(f"claim:{r}:k")} of {self.val(f"claim:{r}:n")}{self.cite([r])}' for r, x in th) + "</dd>")
             ch = sorted([(r, x) for r, x in cl if x.get("kind") == "changelog"], key=lambda t: t[1].get("date", ""), reverse=True)
             if ch: rows.append(f'<dt>Latest release</dt><dd>{self.val(f"claim:{ch[0][0]}:date")}: {self.quote(ch[0][0])}</dd>')
-            gaps = [f'{esc(g.get("state"))}: {esc(g.get("reason"))}' for s in C.get("steps", []) for g in s.get("not_captured", [])] + \
-                   [f'{esc(s.get("url"))}: stopped, {esc(s["stopped"])}' for s in C.get("steps", []) if s.get("stopped")]
+            gaps = [f'{self.val(f"cap:{n}:{p}/state", "t")}: {self.val(f"cap:{n}:{p}/reason", "t")}' for p in self.gap_ptrs(C)] + \
+                   [f'{self.val(f"cap:{n}:/steps/{i}/url", "t")}: stopped, {self.val(f"cap:{n}:/steps/{i}/stopped", "t")}' for i, s in enumerate(C.get("steps", [])) if s.get("stopped")]
             if gaps: rows.append(f'<dt>Not captured</dt><dd>{"; ".join(gaps)}</dd>')
             cards.append(f'<article class="card{" base" if c.get("tier") == "baseline" else ""}"><h3>{esc(n)}</h3><p class="tier">{esc(c.get("tier"))} · captured {self.val(f"capture:{n}:captured_at")}</p><dl>{"".join(rows)}</dl></article>')
         return f'<div class="cards">{"".join(cards)}</div>'
@@ -234,7 +244,7 @@ class Report:
         feats = {}
         for r, x in self.D.claims.items():
             if "#" in r or x.get("kind") != "feature": continue
-            feats.setdefault(x["feature"].lower(), {"name": x["feature"]})[r.split("/")[0]] = r
+            feats.setdefault(x["feature"].lower(), {"name": x["feature"], "ref": r})[r.split("/")[0]] = r
         if not feats: return ""
         head = "".join(f"<th scope=col>{esc(c)}</th>" for c in comps)
         body = []
@@ -246,7 +256,7 @@ class Report:
                 x = self.D.claims[r]
                 cells.append(f'<td class="st-{esc(x["status"])}">{self.val(f"claim:{r}:status", "stv")}'
                              + (f'<span class="tiern">{self.val(f"claim:{r}:tier")}</span>' if x.get("tier") else "") + self.cite([r]) + "</td>")
-            body.append(f'<tr><th scope=row>{esc(feats[k]["name"])}</th>{"".join(cells)}</tr>')
+            body.append(f'<tr><th scope=row>{self.val(f'claim:{feats[k]["ref"]}:feature', "t")}</th>{"".join(cells)}</tr>')
         key = '<p class="legend"><span class="sw st-yes">yes</span><span class="sw st-partial">partial</span><span class="sw st-no">no: stated</span><span class="sw st-unknown">unknown: not found on the pages checked</span></p>'
         return f'{key}<div class="scroll"><table class="heat"><thead><tr><th scope=col><span class="vh">Feature</span></th>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
 
@@ -352,7 +362,7 @@ class Report:
             weighted = x.get("sampling") != "stratified"
             band = (f'<span class="ci" style="--l:{lo:.1f}%;--r:{100 - hi:.1f}%"></span><span class="pt" style="--x:{share:.1f}%"></span>' if weighted else "")
             rows.append(f'<li><p><b>{esc(x["theme"].replace("_", " "))}</b> · {esc(r.split("/")[0])}: {self.val(f"claim:{r}:k")} of {self.val(f"claim:{r}:n")} reviews'
-                        + (f', 95% interval {self.val(f"calc:ci_lo:{r}")} to {self.val(f"calc:ci_hi:{r}")} percent' if weighted and not x.get("anecdotal") else "")
+                        + (f', <span class="n">95%</span> interval {self.val(f"calc:ci_lo:{r}")} to {self.val(f"calc:ci_hi:{r}")} percent' if weighted and not x.get("anecdotal") else "")
                         + f' · coder agreement κ {self.val(f"claim:{r}:kappa")}' + (' · <span class="chip">anecdotal</span>' if x.get("anecdotal") else "")
                         + (' · <span class="chip">stratified sample: counts, not prevalence</span>' if not weighted else "") + "</p>"
                         + (f'<div class="track">{band}</div>' if band and not x.get("anecdotal") else "")
@@ -370,10 +380,10 @@ class Report:
     def absence(self, r):
         x = self.D.claims[r]
         if x.get("kind") == "absence":
-            return f'never says “{esc(" / ".join(x.get("terms", [])))}” on the pages checked{self.cite([r])}'
+            return f'never says “{self.val(f"claim:{r}:terms", "t")}” on the pages checked{self.cite([r])}'
         if x.get("status") == "unknown":
-            return f'{esc(x.get("feature"))}: {self.val(f"claim:{r}:status")}, not found on the pages checked{self.cite([r])}'
-        return f'{esc(x.get("feature"))}: {self.val(f"claim:{r}:status")} {self.quote(r)}'
+            return f'{self.val(f"claim:{r}:feature", "t")}: {self.val(f"claim:{r}:status")}, not found on the pages checked{self.cite([r])}'
+        return f'{self.val(f"claim:{r}:feature", "t")}: {self.val(f"claim:{r}:status")} {self.quote(r)}'
 
     def predictions(self):
         P = self.D.A.get("predictions", [])
@@ -389,9 +399,9 @@ class Report:
         gaps = []
         for c in self.ordered():
             C, _ = self.D.caps[c]
-            for s in C.get("steps", []):
-                for g in s.get("not_captured", []): gaps.append(f'<li>{esc(c)}: {esc(g.get("state"))}. {esc(g.get("reason"))}</li>')
-                if s.get("stopped"): gaps.append(f'<li>{esc(c)}: stopped at {esc(s.get("url"))}: {esc(s["stopped"])}</li>')
+            for p in self.gap_ptrs(C): gaps.append(f'<li>{esc(c)}: {self.val(f"cap:{c}:{p}/state", "t")}. {self.val(f"cap:{c}:{p}/reason", "t")}</li>')
+            for i, s in enumerate(C.get("steps", [])):
+                if s.get("stopped"): gaps.append(f'<li>{esc(c)}: stopped at {self.val(f"cap:{c}:/steps/{i}/url", "t")}: {self.val(f"cap:{c}:/steps/{i}/stopped", "t")}</li>')
         subs = [c["name"] for c in self.D.comps if c.get("tier") == "substitute"]
         if subs: gaps.append(f'<li>Substitutes with no capture: {esc(", ".join(subs))}.</li>')
         interp = [r for r, x in self.D.claims.items() if "#" not in r and (x.get("kind") == "interpretation" or x.get("interpretation") is True)]
@@ -418,8 +428,8 @@ class Report:
         for i, r in enumerate(self.ev, 1):
             x = self.D.claims.get(r, {}); comp = r.split("/")[0]
             if x.get("kind") == "interpretation": body = f'<p>Judgment: {esc(x.get("claim", ""))}</p><p class="small">Rests on {self.cite([f"{comp}/{b}" for b in x.get("basis", [])])}</p>'
-            elif x.get("kind") == "absence": body = f'<p>Searched for “{esc(" / ".join(x.get("terms", [])))}”: not found on the pages checked.</p>'
-            elif x.get("kind") == "feature" and x.get("status") == "unknown": body = f'<p>{esc(x.get("feature"))}: not found on the pages checked.</p>'
+            elif x.get("kind") == "absence": body = f'<p>Searched for “{self.val(f"claim:{r}:terms", "t")}”: not found on the pages checked.</p>'
+            elif x.get("kind") == "feature" and x.get("status") == "unknown": body = f'<p>{self.val(f"claim:{r}:feature", "t")}: not found on the pages checked.</p>'
             elif x.get("kind") == "theme": body = f'<p><q class="q" data-src="claim:{esc(r)}:quote">{esc(self.D.resolve(f"claim:{r}:quote"))}</q></p><p class="small">{esc(", ".join(x.get("sources", [])))} · {self.val(f"claim:{r}:date_range")}</p>'
             elif x.get("evidence_type") == "screenshot": body = f'<p>From a screenshot: {esc(x.get("evidence", ""))}</p>'
             else: body = f'<p><q class="q" data-src="claim:{esc(r)}:evidence">{esc(x.get("evidence", ""))}</q></p>'
@@ -546,7 +556,7 @@ details.tv{margin:10px 0}summary{cursor:pointer;color:var(--mut);font-size:14px}
 .ev-drawer #evidence:has(li:target){transform:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0}}
-@media print{@page{margin:14mm}body{font-size:10pt}h1{font-size:24pt}.rec{font-size:15pt;margin:0 0 6pt}.pic{display:none}.kits{gap:4pt;margin:0}.kits li{padding:2pt 0}.scqa p{font-size:9.5pt}.band{padding:10pt 0}.secnav{display:none}.top{background:none;break-after:page}
+@media print{@page{margin:14mm}body{font-size:10pt}h1{font-size:21pt;max-width:none}.kits li{font-size:9.5pt;line-height:1.35}.kd{display:inline;margin-left:6pt}.rec{font-size:14pt;margin:0 0 6pt}.pic{display:none}.kits{gap:4pt;margin:0}.kits li{padding:2pt 0}.scqa p{font-size:9.5pt}.band{padding:10pt 0}.secnav{display:none}.top{background:none;break-after:page}
 .lead{grid-template-columns:minmax(0,1fr)}.readout,.kits li,.pic{padding:4pt 0}main>section{background:none!important}
 .card,.opp,.ev li,svg,tr,.kits li{break-inside:avoid}.printonly{display:block}[popover]{display:none}
 .ev-drawer #evidence{position:static;transform:none;width:auto;border:0;padding:10pt 0}details.tv{display:none}a{color:inherit}.crop{max-width:60%}}
