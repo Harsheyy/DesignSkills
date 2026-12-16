@@ -1,0 +1,40 @@
+{
+  "competitor": "Legacy Co",
+  "captured_at": "2026-06-01T00:00:00Z",
+  "method": "firecrawl",
+  "steps": [
+    {
+      "n": 1,
+      "url": "https://legacyco.example/pricing",
+      "action": "Open pricing",
+      "markdown": "01-pricing.md",
+      "markdown_sha256": "18951eefe90a61fae5150833e44e230025da2000b10c726177e558fa76a67ef8",
+      "currency": "USD"
+    }
+  ],
+  "plans": [
+    {
+      "name": "Clinic",
+      "price": "$29",
+      "period": "per provider / month, billed annually",
+      "step": 1,
+      "evidence": "$29 per provider / month, billed annually"
+    }
+  ],
+  "annotations": [
+    {
+      "step": 1,
+      "pattern": "most popular badge",
+      "evidence": "Clinic Most popular",
+      "note": "middle tier"
+    }
+  ],
+  "friction": [
+    {
+      "step": 1,
+      "fields": 0,
+      "decisions": 1,
+      "clicks_to_next": 1
+    }
+  ]
+}

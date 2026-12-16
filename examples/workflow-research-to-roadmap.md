@@ -8,7 +8,7 @@
 Every sticky is a verbatim quote, checked by exact match against its transcript and tagged with participant and timestamp. Anything that fails the check never reaches the board.
 
 ## 2. See how others solve it
-> Do a competitive teardown of the onboarding flows of `<competitor URLs>`, focused on `<the theme from step 1>`.
+> Do a competitive analysis of the onboarding flows of `<competitor URLs>`, focused on `<the theme from step 1>`.
 
 Dated, step-by-step screenshots with the pattern each step uses.
 

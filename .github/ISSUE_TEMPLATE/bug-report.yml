@@ -6,7 +6,7 @@ body:
     id: skill
     attributes:
       label: Skill
-      options: [design-critique, drift-detector, edge-state-generator, research-synthesis, competitive-teardown, install/scripts]
+      options: [design-critique, drift-detector, edge-state-generator, research-synthesis, competitive-analysis, install/scripts]
     validations: { required: true }
   - type: textarea
     id: what

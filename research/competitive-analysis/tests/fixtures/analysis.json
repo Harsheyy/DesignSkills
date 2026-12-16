@@ -1,0 +1,200 @@
+{
+  "date": "2026-12-16",
+  "depth": "standard",
+  "kits": [
+    {
+      "id": "K1",
+      "question": "Can we win small clinics on SSO without an enterprise contract?",
+      "decision": "Whether to keep SSO on every paid plan",
+      "by": "2027-01-31"
+    },
+    {
+      "id": "K2",
+      "question": "What do clinicians hate about charting apps that nobody fixes?",
+      "decision": "Next quarter's roadmap bet",
+      "by": "2027-02-15"
+    }
+  ],
+  "competitors": [
+    {
+      "name": "Acme Health",
+      "tier": "direct",
+      "capture": "acme/2026-12-01T0000Z"
+    },
+    {
+      "name": "Beta Notes",
+      "tier": "indirect",
+      "capture": "beta/2026-12-01T0000Z"
+    },
+    {
+      "name": "OurChart",
+      "tier": "baseline",
+      "capture": "ours/2026-12-01T0000Z"
+    },
+    {
+      "name": "Paper charts",
+      "tier": "substitute"
+    }
+  ],
+  "answers": [
+    {
+      "kit": "K1",
+      "answer": "Yes: Acme gates SSO to Enterprise and Beta has none.",
+      "claims": [
+        "Acme Health/c3",
+        "Beta Notes/c2",
+        "OurChart/c2"
+      ]
+    },
+    {
+      "kit": "K2",
+      "answer": "Offline charting (anecdotal, 1 of 3).",
+      "claims": [
+        "Acme Health/c6"
+      ]
+    }
+  ],
+  "scorecard": {
+    "criteria": [
+      {
+        "name": "SSO without Enterprise",
+        "weight": 0.6,
+        "kits": [
+          "K1"
+        ]
+      },
+      {
+        "name": "Entry price",
+        "weight": 0.4,
+        "kits": [
+          "K1"
+        ]
+      }
+    ],
+    "scores": [
+      {
+        "competitor": "Acme Health",
+        "criterion": "SSO without Enterprise",
+        "score": 1,
+        "claims": [
+          "Acme Health/c3"
+        ]
+      },
+      {
+        "competitor": "Beta Notes",
+        "criterion": "SSO without Enterprise",
+        "score": 0,
+        "claims": [
+          "Beta Notes/c2"
+        ]
+      },
+      {
+        "competitor": "OurChart",
+        "criterion": "SSO without Enterprise",
+        "score": 5,
+        "claims": [
+          "OurChart/c2"
+        ]
+      },
+      {
+        "competitor": "Acme Health",
+        "criterion": "Entry price",
+        "score": 3,
+        "claims": [
+          "Acme Health/c1"
+        ]
+      }
+    ]
+  },
+  "positioning_map": {
+    "x": "Generalist <-> Clinical",
+    "y": "Self-serve <-> Sales-led",
+    "points": [
+      {
+        "competitor": "Acme Health",
+        "x": 0.8,
+        "y": 0.7,
+        "claims": [
+          "Acme Health/c5",
+          "Acme Health/c3"
+        ],
+        "judgment": true
+      }
+    ]
+  },
+  "canvas": {
+    "factors": [
+      "Entry price",
+      "SSO"
+    ],
+    "levels": [
+      {
+        "competitor": "Acme Health",
+        "factor": "SSO",
+        "level": 1,
+        "claims": [
+          "Acme Health/c3"
+        ]
+      }
+    ],
+    "errc": {
+      "eliminate": [],
+      "reduce": [],
+      "raise": [
+        "SSO"
+      ],
+      "create": [
+        "Offline charting"
+      ]
+    }
+  },
+  "kano": [
+    {
+      "factor": "SSO",
+      "category": "must-be",
+      "claims": [
+        "Acme Health/c3"
+      ]
+    }
+  ],
+  "opportunities": [
+    {
+      "id": "O1",
+      "statement": "Offline charting for clinics with unreliable wifi",
+      "kits": [
+        "K2"
+      ],
+      "complaint_claims": [
+        "Acme Health/c6"
+      ],
+      "absence": [
+        {
+          "competitor": "Acme Health",
+          "claims": [
+            "Acme Health/c4",
+            "Acme Health/c9"
+          ]
+        },
+        {
+          "competitor": "Beta Notes",
+          "claims": [
+            "Beta Notes/c3"
+          ]
+        }
+      ]
+    }
+  ],
+  "predictions": [
+    {
+      "id": "P1",
+      "competitor": "Acme Health",
+      "statement": "Acme moves SSO down to its Clinic tier",
+      "by": "2027-06-30",
+      "basis": [
+        "Acme Health/c3",
+        "Acme Health/c8"
+      ],
+      "outcome": null
+    }
+  ]
+}

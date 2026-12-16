@@ -1,4 +1,6 @@
-# Pattern vocabulary (onboarding & pricing)
+# Pattern vocabulary: pricing & onboarding
+
+Other dimensions keep their vocabularies in `dimensions/<name>.md`; the verifier reads every table headed "Pattern".
 
 Annotate with the **exact pattern name** from the first column (the verifier checks it). If nothing fits, write `other: <plain description>`; don't force a label. Every annotation quotes the page text that shows the pattern.
 

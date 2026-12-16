@@ -1,0 +1,59 @@
+{
+  "competitor": "Beta Notes",
+  "captured_at": "2026-12-01T00:00:00Z",
+  "method": "firecrawl",
+  "steps": [
+    {
+      "n": 1,
+      "url": "https://betanotes.example/pricing",
+      "action": "Open pricing",
+      "markdown": "01-pricing.md",
+      "markdown_sha256": "b6c328a75cfe1a47e3aecaec97c6ad2f4d81f0e3abee85b86953cef0ef8f1a86",
+      "currency": "USD",
+      "location": "US"
+    }
+  ],
+  "claims": [
+    {
+      "id": "c1",
+      "dimension": "pricing",
+      "kind": "plan",
+      "name": "Solo",
+      "price": "$19",
+      "period": "per month",
+      "step": 1,
+      "evidence": "Solo $19 per month.",
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c2",
+      "dimension": "trust",
+      "kind": "feature",
+      "feature": "SSO",
+      "aliases": [
+        "single sign-on"
+      ],
+      "status": "no",
+      "step": 1,
+      "evidence": "Single sign-on (SSO) is not available on any plan.",
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c3",
+      "dimension": "positioning",
+      "kind": "absence",
+      "terms": [
+        "offline",
+        "no internet"
+      ],
+      "pages_checked": [
+        1
+      ],
+      "claim": "Never mentions offline use",
+      "source_type": "first_party",
+      "reliability": "B2"
+    }
+  ]
+}
