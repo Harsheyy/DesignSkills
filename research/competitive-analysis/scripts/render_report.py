@@ -321,7 +321,7 @@ class Report:
         k = self.D.A.get("kano")
         if not k: return ""
         return '<div class="scroll"><table class="stack"><thead><tr><th>Factor</th><th>Kano category</th><th>Meaning</th></tr></thead><tbody>' + "".join(
-            f'<tr><td>{esc(x["factor"])}</td><td><b>{esc(x["category"])}</b>{self.cite(x["claims"])}</td><td>{esc({"must-be": "Expected: missing it loses deals, having it wins none", "performance": "More is better, less is worse", "attractive": "Delights when present, not missed when absent", "indifferent": "Buyers don’t mention it", "reverse": "Some buyers actively dislike it"}.get(x["category"], ""))}</td></tr>'
+            f'<tr><td>{esc(x["factor"])}</td><td><b>{esc(x["category"])}</b>{self.cite(x["claims"])}</td><td>{esc({"must-be": "Expected: missing it costs customers, having it wins none", "performance": "More is better, less is worse", "attractive": "Delights when present, not missed when absent", "indifferent": "Customers don’t mention it", "reverse": "Some customers actively dislike it"}.get(x["category"], ""))}</td></tr>'
             for x in k) + "</tbody></table></div>"
 
     def posmap(self):
