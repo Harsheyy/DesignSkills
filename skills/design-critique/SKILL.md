@@ -27,7 +27,7 @@ If the user points at past files, `get_comments` on them (`rootOnly: true`). Not
 ### 3. Run the audit script (deterministic checks)
 Read `scripts/figma-audit.js`, replace `__TARGET_ID__` with the frame's node id, and send the whole file as `use_figma` `code` (read-only). It returns:
 - `critique.contrastFailures`: composited fg/bg, 8-bit quantized, WCAG ratio and required threshold (large text = ≥24px, or ≥18.66px at weight ≥700). The background is every layer **painted under** the text (ancestors and sibling panels/photos), and translucent layers drawn above it (scrims) are composited in. `bgFrom` names the layer that set the background.
-- `critique.contrastUnverifiable`: text over images. Check these on the screenshot and say you did.
+- `critique.contrastUnverifiable`: text over images. Check these on the screenshot and say you did. You can't sample pixels, so if it plainly fails, post it with an **estimate**, never two decimals: "visually estimated ≈1.3:1 (text over a photo; not measurable from layers)". Severity from the base table as if measured. If it's borderline, put it under "Couldn't verify" instead.
 - `critique.contrastExemptDisabled`: low contrast on disabled controls (from the layer name or a `State=Disabled`-style property). WCAG 1.4.3 exempts inactive components: don't post these as contrast failures. A disabled control may still deserve an H1/H9 finding if nothing says why it's disabled.
 - `critique.occludedTexts`: text hidden under an opaque layer (e.g. behind a modal sheet). Not assessed.
 - `critique.textsUnderScrim`: text behind a translucent layer covering ≥80% of the frame (a modal scrim). Deliberately dimmed background: not graded, not posted.
@@ -36,6 +36,10 @@ Read `scripts/figma-audit.js`, replace `__TARGET_ID__` with the frame's node id,
 - `critique.fieldBordersUnder3`: input boundaries under 3:1 against what surrounds them (WCAG 1.4.11), already computed.
 - `critique.smallText` (<12px), `critique.hierarchy.louderBelow` (text above the first control that is bigger or bolder than the heading candidate).
 - `critique.textsInReadingOrder`: size, weight and contrast per text node.
+
+Also check by eye, since the script can't: icon-only controls with no glyph or label (empty squares: H2/H6, S2); content clipped by its frame or cut off mid-card (H4/H8, S2, or S3 if it hides an action); a disabled primary action with no reason shown (H1, base 2, +1 because it's the primary path = **S3**).
+
+**Fix values:** contrast fixes should name an existing token. The script gives `nearestToken` only for drift findings, so if you need token values, read them with one `use_figma` call (`getLocalVariablesAsync`, default mode). Never name a style or token that doesn't exist in the file; give the hex and ratio instead.
 
 Do not recompute or eyeball anything the script measured. Quote its numbers. The one exception: if the screenshot plainly contradicts a measurement (e.g. the text sits on a photo the script didn't see), drop the finding and say why. Never post a number the screenshot contradicts.
 

@@ -220,5 +220,18 @@ await test('v1.6: overrides flagged, overridden instances named, out-of-scope ex
   assert.equal(legal.exactTokenMatch, false);
 });
 
+await test('v1.6.1: a control inside a non-interactive instance (NavBar back button) is size-checked; button labels are not', async () => {
+  const m = makeFigma(); const { N } = m;
+  const navMain = new N('COMPONENT', 'NavBar'); const btnMain = new N('COMPONENT', 'Button');
+  const page = new N('PAGE', 'P'); const f = new N('FRAME', 'F', { width: 390, height: 844, fills: [solid('#FFFFFF')] }); page.append(f);
+  const nav = new N('INSTANCE', 'NavBar', { main: navMain, width: 390, height: 56 });
+  const back = new N('FRAME', 'Back button', { width: 20, height: 20 }); nav.append(back);
+  const btn = new N('INSTANCE', 'Button', { main: btnMain, width: 200, height: 44, y: 400 });
+  const icon = new N('FRAME', 'Close icon', { width: 12, height: 12, y: 410 }); btn.append(icon);
+  f.append(nav, btn);
+  const r = await run(m.figma, f.id);
+  assert.deepEqual(r.critique.targetsUnder24.map(t => t.nodeId), [back.id]);
+});
+
 console.log(failures ? `\n${failures} failed` : '\nall passed');
 process.exit(failures ? 1 : 0);

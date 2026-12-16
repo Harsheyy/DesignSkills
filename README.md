@@ -47,6 +47,7 @@ Critique runs were **blind**: a fresh agent got only the skill folder and two fr
 | Drift: determinism | two independent fixture builds → identical counts and score (77) |
 | Drift: pre-registered score movement | predicted 77 → 79 after fixing one planted defect; observed 77 → 79 ([log](evals/results/drift-determinism.md)) |
 | Drift: blind skill run | **6/6 recall, 6/6 precision**, scores 77 and 100 as pre-registered; 5/6 in the right fix bucket (the radius tie that missed it led to the tie → decide rule) ([scoring](evals/results/drift-blind-score.md)) |
+| **Second fixture: fictional app on a fictional design system** ("Pantry" on "Pebble", built by [`build-app.js`](evals/app-fixture/build-app.js), key committed before the build) | Critique blind: **10/10 recall, 10/10 precision**, all 4 false-positive traps avoided, clean frame clean ([scoring](evals/results/app/critique-blind-score.md)). Drift blind: **8/8**, 8/8 buckets, clean = 100, two independent builds identical; one pre-registered score-order prediction failed and is recorded ([scoring](evals/results/app/drift-blind-score.md)) |
 
 Offline tests: `node evals/test-audit.mjs` (no dependencies) checks that the two script copies are identical, re-checks measurements against a mock Figma API, and confirms a 680-finding frame stays under the 60 KB output limit with every cut reported.
 

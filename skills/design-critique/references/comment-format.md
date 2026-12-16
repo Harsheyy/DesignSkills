@@ -43,7 +43,7 @@ dc:hier:88:140
 Issues found:
 ```
 design-critique · <date>
-<n> findings in <k> comments (findings merged per node): S4 ×a, S3 ×b, S2 ×c. Pinned <k> (cap <cap>).
+<n> findings in <k> comments (findings merged per node): S4 ×a, S3 ×b, S2 ×c (counts are **comments**, by each comment's severity). Pinned <k> (cap <cap>).
 Not pinned: <items beyond the cap, and all severity-1 advisories>.
 Couldn't verify from a static frame: <list>.
 dc:summary:<frameId>

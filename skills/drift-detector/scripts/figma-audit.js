@@ -7,7 +7,7 @@
 // identical: CI (evals/test-audit.mjs) fails if they differ.
 
 const TARGET_ID = '__TARGET_ID__';
-const AUDIT_VERSION = '1.6.0';
+const AUDIT_VERSION = '1.6.1';
 // Return-size budget. Metrics are always complete; long finding lists are capped
 // (most severe kept) and every cut is reported in `truncation`. Never silent.
 const OUTPUT_BUDGET_BYTES = 60000;
@@ -144,6 +144,7 @@ const nearestFloat = (n, scope) => {
 const all = [];
 (function walk(n) { if (n.visible === false) return; all.push(n); if ('children' in n) for (const c of n.children) walk(c); })(root);
 const orderIdx = new Map(all.map((n, i) => [n.id, i]));
+const targetIdSet = new Set(); // ids already recorded as targets, in walk order
 const instMainName = new Map(); // instance id -> main component (set) name, for chrome detection
 const texts = [], targets = [], fields = [], drift = [];
 let checkable = 0, bound = 0, instances = 0, detached = 0, instancesWithRawOverrides = 0;
@@ -252,7 +253,11 @@ for (const n of all) {
   const mainName = n.type === 'INSTANCE' ? ((await n.getMainComponentAsync())?.parent?.type === 'COMPONENT_SET' ? (await n.getMainComponentAsync()).parent.name : (await n.getMainComponentAsync())?.name || '').toLowerCase() : '';
   if (n.type === 'INSTANCE') instMainName.set(n.id, mainName);
   const interactive = /\b(button|btn|close|back|menu|icon ?button|link|checkbox|radio|switch|toggle|tab|chip|cta)\b/.test(nm + ' ' + mainName) || (n.reactions && n.reactions.length > 0);
-  if (interactive && n.type !== 'TEXT' && !insideInstance(n) && n.absoluteBoundingBox) {
+  // Controls inside a non-interactive instance (e.g. the back button inside a NavBar) are checked too;
+  // inside an interactive instance (a Button's label/icon) they're part of that one target.
+  const hostInst = insideInstance(n);
+  if (interactive && n.type !== 'TEXT' && (!hostInst || !targetIdSet.has(hostInst.id)) && n.absoluteBoundingBox) {
+    targetIdSet.add(n.id);
     const { width: w, height: h } = n.absoluteBoundingBox;
     targets.push({ nodeId: n.id, path: path(n), w: Math.round(w), h: Math.round(h), passes_2_5_8: w >= 24 && h >= 24, meets44: w >= 44 && h >= 44 });
   }
