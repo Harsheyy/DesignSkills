@@ -50,12 +50,13 @@ The verifier rejects an opportunity missing either side, including one where any
 
 ## Report structure
 `scripts/render_report.py` builds the report from `analysis.json` (see SKILL.md step 5). Its order follows the Pyramid Principle: the answer first, then the support.
-1. **Summary (one screen, one printed page):** the recommendation, the decision requested, Situation/Complication/Question, and each KIT's answer with its confidence word and evidence flags.
-2. **Profile card per competitor:** tier, captured_at, headline, prices, trust posture, review themes (counts, κ), latest release, and anything not captured.
+The report has two layers (progressive disclosure): a briefing for the decision owner, then the evidence for whoever checks it.
+1. **Briefing (one screen, one printed page):** the recommendation, the decision requested, Situation/Complication/Question, what to watch next, and each KIT's answer with its confidence word and evidence flags.
+2. **Competitor cards:** tier, captured_at, headline, prices, trust posture, the three most-raised review themes, latest release, and anything not captured (collapsed).
 3. **Opportunities:** complaint quotes beside each rival's absence evidence.
-4. **Matrices:** features heatmap, pricing, scorecard, canvas and ERRC, Kano, positioning map, headline timeline, review themes.
-5. **Predictions**, with dates.
-6. **Methods and gaps:** capture dates and methods, the confidence scale, how claims were checked, what couldn't be captured and why, and the labelled interpretations.
+4. **Matrices:** feature matrix grouped by dimension, with Kano categories under it; pricing; scorecard; canvas and ERRC; positioning map; headline timeline.
+5. **Review themes as a summary-of-findings table:** one row per theme, sorted by the largest share; a column per competitor with share, k of n and the interval; a dot plot per row on one shared scale; coder agreement and each sample's size and date range once, in the note under the table.
+6. **How this was made:** capture dates and tools, the confidence scale, how claims were checked, what couldn't be captured and why, and the labelled interpretations.
 
 Write each section title as its takeaway, and check it against its own chart: a cold reader caught a title saying a corner of the map was open while our own product sat in it.
 
