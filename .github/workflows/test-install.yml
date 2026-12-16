@@ -1,0 +1,22 @@
+name: Test install
+on:
+  pull_request:
+    paths: ["scripts/**", "divisions.json", "*/**/SKILL.md"]
+  push:
+    branches: [main]
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install all, one division, one skill, and linked
+        run: |
+          set -e
+          scripts/install.sh --dest "$RUNNER_TEMP/all"
+          test -f "$RUNNER_TEMP/all/design-critique/scripts/figma-audit.js"
+          scripts/install.sh --dest "$RUNNER_TEMP/div" --division research
+          test "$(ls "$RUNNER_TEMP/div" | wc -l)" -eq 2
+          scripts/install.sh --dest "$RUNNER_TEMP/one" --skill drift-detector
+          test -f "$RUNNER_TEMP/one/drift-detector/SKILL.md"
+          scripts/install.sh --dest "$RUNNER_TEMP/link" --link
+          test -L "$RUNNER_TEMP/link/design-critique"
