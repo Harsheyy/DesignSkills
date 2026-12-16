@@ -1,0 +1,17 @@
+name: Lint skills
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  lint:
+    name: Validate skill frontmatter, links and shared scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/lint-skills.sh
+      - name: Audit script parses
+        run: |
+          node -e "new (Object.getPrototypeOf(async function(){}).constructor)('figma', require('fs').readFileSync('design-systems/drift-detector/scripts/figma-audit.js','utf8'))"
+      - name: Quote verifier parses
+        run: python3 -m py_compile research/research-synthesis/scripts/verify_quotes.py

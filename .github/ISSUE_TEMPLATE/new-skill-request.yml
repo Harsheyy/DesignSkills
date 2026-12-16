@@ -1,0 +1,21 @@
+name: New skill request
+description: Suggest a design skill
+labels: [new-skill]
+body:
+  - type: dropdown
+    id: division
+    attributes:
+      label: Division
+      options: [critique, design-systems, research, new division]
+    validations: { required: true }
+  - type: textarea
+    id: job
+    attributes:
+      label: The job
+      description: What a designer asks for, in their words, and what a great result looks like.
+    validations: { required: true }
+  - type: textarea
+    id: checkable
+    attributes:
+      label: What can be checked mechanically?
+      description: Which parts could a script measure (so the model doesn't guess), and which need judgment?

@@ -1,0 +1,8 @@
+{
+  "_note": "Source of truth for skill divisions. Each division is a top-level directory holding one folder per skill (SKILL.md + optional references/ and scripts/). scripts/check-divisions.sh (CI) fails if this list and the directories on disk disagree. Not divisions: scripts/, examples/, .github/.",
+  "divisions": {
+    "critique": { "label": "Critique", "emoji": "🔍", "description": "Reviewing designs against usability, accessibility and hierarchy rules" },
+    "design-systems": { "label": "Design Systems", "emoji": "🧱", "description": "Keeping files on-system and generating states from system components" },
+    "research": { "label": "Research", "emoji": "🧪", "description": "Turning interviews and competitor flows into evidence designers can use" }
+  }
+}

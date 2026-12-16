@@ -1,0 +1,26 @@
+name: Bug report
+description: A skill did something wrong (wrong finding, missed issue, broken script, bad comment)
+labels: [bug]
+body:
+  - type: dropdown
+    id: skill
+    attributes:
+      label: Skill
+      options: [design-critique, drift-detector, edge-state-generator, research-synthesis, competitive-teardown, install/scripts]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What the skill said or did, and what it should have said or done. Quote the finding or comment.
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The prompt you used and, if you can share it, a minimal Figma file that shows the problem. Please don't link private client files.
+  - type: input
+    id: audit
+    attributes:
+      label: Audit script version
+      description: The `auditVersion` value, if the skill uses figma-audit.js.

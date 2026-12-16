@@ -1,67 +1,129 @@
-# DesignSkills
+# 🎨 DesignSkills: Claude Skills for Product Designers
 
-Claude skills that turn design judgment into rules a machine can follow, and that are **measured** against a seeded test file instead of just demoed.
+> Design judgment, written down as rules a model can follow and checks a script can measure.
 
-| Skill | What it does | Status |
-|---|---|---|
-| [`design-critique`](skills/design-critique/SKILL.md) | Reviews a Figma frame against WCAG 2.2 AA, Nielsen's 10 heuristics and visual hierarchy, then pins severity-ranked comments on the exact layers in Figma. Re-runs don't duplicate comments; they resolve the ones you fixed. | ✅ verified (see Evals) |
-| [`drift-detector`](skills/drift-detector/SKILL.md) | Finds detached instances, unbound colours/spacing/radii and raw instance overrides (plus Code Connect mismatches when available), and outputs a reproducible design-system health score with a fix list. | ✅ verified |
-| [`edge-state-generator`](skills/edge-state-generator/SKILL.md) | Generates empty, loading, error, offline, permission-denied and long-content versions of a screen using only your design system's components, and self-checks with the drift audit. | 🧪 draft |
-| [`research-synthesis`](skills/research-synthesis/SKILL.md) | Interview transcripts → FigJam affinity map. Every quote is verified verbatim against the transcript by a script before it reaches the board. | 🧪 draft (quote verifier tested) |
-| [`competitive-teardown`](skills/competitive-teardown/SKILL.md) | Step-by-step captures of competitor onboarding/pricing, pattern annotations, and a weekly diff monitor. | 🧪 draft |
+Five Claude skills for the parts of design work that are repetitive, easy to skip, or easy to fake: critique, design-system hygiene, edge states, research synthesis and competitor teardowns. They work on real Figma files through the Figma MCP server and measure what can be measured (contrast, target sizes, token bindings) instead of eyeballing it.
 
-## Install
+---
 
-Copy a skill folder into `~/.claude/skills/` (or your project's `.claude/skills/`):
+## 🚀 What Is This?
+
+Each skill is a folder Claude Code loads when your request matches it:
+
+- **🎯 Specialized:** one job each, with a written procedure, not a generic "be a designer" prompt.
+- **📏 Measured:** a shared Figma audit script computes WCAG contrast, target sizes and variable bindings from the node tree, so findings quote numbers, not impressions.
+- **📍 Traceable:** every finding points at something real: a layer, a verbatim quote, a dated screenshot.
+- **🙋 Asks first:** nothing is posted to or changed in your files until you approve it.
+
+---
+
+## ⚡ Quick Start
+
+### Option 1: Install with the script (recommended)
 
 ```bash
 git clone https://github.com/Harsheyy/DesignSkills
-cp -r DesignSkills/skills/design-critique ~/.claude/skills/
+cd DesignSkills
+scripts/install.sh                          # all skills → ~/.claude/skills
+scripts/install.sh --division critique      # or one division
+scripts/install.sh --skill drift-detector   # or one skill
+scripts/install.sh --dest .claude/skills    # or into a project
 ```
 
-The Figma skills need the [Figma MCP server](https://help.figma.com/hc/en-us/articles/32132100833559) connected. Then: *"Critique this frame: <figma link>"* or *"Run a drift audit on <figma link>"*.
+Add `--link` to symlink instead of copy, so a `git pull` updates your installed skills.
 
-## How it works
+### Option 2: Copy a folder by hand
 
-Both verified skills share one read-only Plugin API script, [`figma-audit.js`](skills/drift-detector/scripts/figma-audit.js). It walks the node tree, not a screenshot:
+```bash
+cp -r DesignSkills/critique/design-critique ~/.claude/skills/
+```
 
-- **Contrast**: composites each text layer's colour over its ancestors' fills (translucency, layer opacity, gradient worst case), quantizes to 8-bit, and applies the WCAG relative-luminance formula and large-text thresholds.
-- **Targets, labels, text size, hierarchy order**: measured from bounding boxes, layer visibility and font metrics.
-- **Drift**: `boundVariables`, `detachedInfo` and `instance.overrides`. Values inherited from a component count against the component, not every screen that uses it.
+### Then connect Figma and ask
 
-The model does what a script can't (heuristics, copy and severity), and every judgment must point at a node id. Comments carry a fingerprint (`dc:<rule>:<node>`), so a re-run posts only new issues and replies "Fixed" to, and resolves, threads whose issue is gone.
+The Figma skills need the [Figma MCP server](https://help.figma.com/hc/en-us/articles/32132100833559). Then:
 
-## Evals
+> "Critique this frame: `<figma link>`"
+> "Run a drift audit on `<figma link>`"
+> "Generate the edge states for this screen"
 
-A synthetic Figma fixture with a **pre-registered answer key** ([`evals/fixture/answer-key.md`](evals/fixture/answer-key.md)): a `Sign up` screen with 10 planted critique defects and 6 planted drift defects, a clean `Sign in` control, and contrast edge cases. [`build-fixture.js`](evals/fixture/build-fixture.js) rebuilds it in any Figma file.
+---
 
-Critique runs were **blind**: a fresh agent got only the skill folder and two frame URLs, not the key.
+## 🎨 The Roster
 
-| Check | Result |
-|---|---|
-| Critique: recall / precision on seeded frame (blind run 2, clean) | **10/10 recall, 10/10 precision** on planted defects ([scoring](evals/results/critique-v2-score.md)). Also found one real 1.4.11 defect the key had missed. |
-| Critique: false positives on clean control | 0 findings at severity ≥3. 3 severity-2 comments, all true (they include the missed 1.4.11 defect) |
-| Critique: re-run idempotency (fix one issue, re-run) | 0 duplicate posts; fixed thread replied + resolved ([log](evals/results/critique-idempotency.md)) |
-| Contrast ratios vs two independent WCAG libraries (`wcag-contrast`, `get-contrast`) | 11/11 agree to 0.01 ([data](evals/results/contrast-crosscheck.json)) |
-| Drift: recall / precision | 6/6, 6/6; 0 findings on clean frame |
-| Drift: determinism | two independent fixture builds → identical counts and score (77) |
-| Drift: pre-registered score movement | predicted 77 → 79 after fixing one planted defect; observed 77 → 79 ([log](evals/results/drift-determinism.md)) |
-| Drift: blind skill run | **6/6 recall, 6/6 precision**, scores 77 and 100 as pre-registered; 5/6 in the right fix bucket (the radius tie that missed it led to the tie → decide rule) ([scoring](evals/results/drift-blind-score.md)) |
-| **Second fixture: fictional app on a fictional design system** ("Pantry" on "Pebble", built by [`build-app.js`](evals/app-fixture/build-app.js), key committed before the build) | Critique blind: **10/10 recall, 10/10 precision**, all 4 false-positive traps avoided, clean frame clean ([scoring](evals/results/app/critique-blind-score.md)). Drift blind: **8/8**, 8/8 buckets, clean = 100, two independent builds identical; one pre-registered score-order prediction failed and is recorded ([scoring](evals/results/app/drift-blind-score.md)) |
+### 🔍 Critique Division
 
-Offline tests: `node evals/test-audit.mjs` (no dependencies) checks that the two script copies are identical, re-checks measurements against a mock Figma API, and confirms a 680-finding frame stays under the 60 KB output limit with every cut reported.
+| Skill | Specialty | When to Use | Status |
+|---|---|---|---|
+| 🧐 [Design Critique](critique/design-critique/SKILL.md) | WCAG 2.2 AA, Nielsen's 10 heuristics and visual hierarchy, with measured contrast and target sizes; pins severity-ranked comments on the exact layers | A screen needs review before handoff, an accessibility check, or "what's wrong with this design?" | ✅ Ready |
 
-Blind run 1 scored 10/10 but was **contaminated**: the comment examples in the skill had been written from the fixture. The runner flagged it, the examples were replaced, and run 2 used a freshly built copy ([details](evals/results/critique-v1-score.md)).
+### 🧱 Design Systems Division
 
-## Known limits
+| Skill | Specialty | When to Use | Status |
+|---|---|---|---|
+| 📐 [Drift Detector](design-systems/drift-detector/SKILL.md) | Detached instances, unbound colours/spacing/radii, raw instance overrides, Code Connect mismatches; a reproducible health score and a reset / rebind / snap / decide fix list | Design-system audits, token-coverage checks, "are we using our components?" | ✅ Ready |
+| 🧩 [Edge-State Generator](design-systems/edge-state-generator/SKILL.md) | Builds empty, loading, error, offline, permission-denied and long-content frames from your own components, then drift-checks them | A happy-path screen is done and the other states aren't | 🧪 Draft |
+
+### 🧪 Research Division
+
+| Skill | Specialty | When to Use | Status |
+|---|---|---|---|
+| 🗂️ [Research Synthesis](research/research-synthesis/SKILL.md) | Interview transcripts → FigJam affinity map; every quote verified verbatim against its transcript by a script | After a round of user interviews | 🧪 Draft (quote verifier tested) |
+| 🔭 [Competitive Teardown](research/competitive-teardown/SKILL.md) | Step-by-step, dated captures of competitor onboarding and pricing flows with pattern annotations; optional weekly change monitor | Competitor analysis, pattern libraries, tracking pricing changes | 🧪 Draft |
+
+**✅ Ready**: tested end to end on seeded Figma files with known defects. **🧪 Draft**: procedure written, not yet tested end to end.
+
+---
+
+## 🔧 How It Works
+
+Design Critique and Drift Detector share one read-only Plugin API script, `figma-audit.js`, which walks the node tree, not a screenshot:
+
+- **Contrast:** composites each text layer over every layer painted beneath it (parents *and* sibling panels), including translucency, gradients (worst case) and overlays, quantizes to 8-bit, and applies WCAG's relative-luminance formula and large-text thresholds. Disabled controls are exempt; text dimmed behind a modal scrim isn't graded.
+- **Targets, labels, text size, hierarchy:** from bounding boxes, layer visibility and font metrics. Nav bars and button labels are never mistaken for the page heading.
+- **Drift:** from `boundVariables`, `detachedInfo` and `instance.overrides`. Values inherited from a component count against the component, not every screen that uses it.
+- **Big files:** output is capped at 60 KB with exact counts, and every list cut is reported.
+
+The model does what a script can't (heuristics, copy, severity), and every judgment must point at a layer. Comments carry a fingerprint, so a re-run posts only new issues and resolves the threads you fixed.
+
+### Known limits
 - Static frames only: focus order, screen-reader names, reflow and motion are reported as "not assessable".
-- Text over **image** fills can't be measured from the node tree; the skill checks the screenshot and says so.
-- Interactive layers are detected by name/component name (`button`, `close`, `link`…) or prototype reactions. Unnamed hit areas can be missed.
-- Code Connect requires a Figma Organization/Enterprise plan; without it, the code-parity metric is omitted rather than scored as 0.
-- Typography binding isn't scored in v1.
-- Backgrounds are found by paint order at the text's centre point, so a layer under only part of a long text line can be missed. Vector shapes (blobs, illustrations) behind text are not treated as backgrounds.
-- The token inventory reads every local variable in one pass; very large token sets (thousands of variables) may be slow.
-- Disabled state is read from layer names and component properties (`State=Disabled`, `disabled=true`). A control that only *looks* disabled is measured normally.
+- Text over **photos** can't be measured from layers; the skill checks the screenshot and labels any ratio as an estimate.
+- Interactive layers are found by name (`button`, `close`, `link`…) or prototype reactions; unnamed hit areas can be missed.
+- Backgrounds are sampled at the text's centre; vector shapes behind text aren't treated as backgrounds.
+- Code Connect needs a Figma Organization/Enterprise plan; without it the code-parity metric is left out of the score, not scored as 0.
+- Typography binding isn't scored yet.
 
-## License
-MIT
+---
+
+## 📚 Examples
+
+Workflows that chain skills together, in [`examples/`](examples/README.md):
+
+- [Pre-handoff review](examples/workflow-pre-handoff-review.md): critique → drift → edge states
+- [Design-system health check](examples/workflow-design-system-audit.md): score every page, fix patterns not instances
+- [Research to roadmap](examples/workflow-research-to-roadmap.md): interviews → teardown → critique
+
+---
+
+## 🗂️ Repository Layout
+
+```
+critique/            design-critique/
+design-systems/      drift-detector/  edge-state-generator/
+research/            research-synthesis/  competitive-teardown/
+examples/            multi-skill workflows
+scripts/             install.sh, lint-skills.sh, check-divisions.sh
+divisions.json       the division list (CI checks it against the folders)
+```
+
+Each skill folder is `SKILL.md` + optional `references/` and `scripts/`.
+
+---
+
+## 🤝 Contributing
+
+New skills and fixes are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Found a security issue? See [SECURITY.md](SECURITY.md).
+
+## 📄 License
+
+MIT. See [LICENSE](LICENSE).
