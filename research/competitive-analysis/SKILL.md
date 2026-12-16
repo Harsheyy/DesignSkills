@@ -88,9 +88,11 @@ python3 <skill_dir>/scripts/render_report.py analysis.json report.html
 python3 <skill_dir>/scripts/verify_report.py analysis.json report.html
 ```
 `render_report.py` refuses to run unless `verify_analysis.py` passes. It writes one self-contained HTML file (no network, prints to PDF, light and dark) in this order:
-1. The one-screen summary: recommendation, decision requested, Situation/Complication/Question, and each KIT's answer with its confidence word (ICD 203, from the weakest Admiralty grade cited, and capped at "roughly even chance" for anecdotal themes), plus a "first-party evidence only" flag.
-2. Competitor cards, opportunities (customer quotes beside each rival's checked absence), the feature heatmap (unknown hatched, different from no), pricing, scorecard, strategy canvas with ERRC, Kano, positioning map (marked "Judgment, not measurement"), headline timeline, and review themes as counts or intervals.
-3. Predictions, then methods and gaps.
+1. **The briefing** (one screen, one printed page): recommendation, decision requested, Situation/Complication/Question, what to watch next (predictions, with dates), and each KIT's answer with its confidence word (ICD 203, from the weakest Admiralty grade cited, and capped at "roughly even chance" for anecdotal themes), plus a "first-party evidence only" flag.
+2. **The evidence**, each section opening with its action title: competitor cards (label and value rows), opportunities (customer quotes beside each rival's checked absence), the feature matrix grouped by dimension with Kano table stakes under it, pricing (only when there's more than one plan), scorecard, strategy canvas with ERRC, positioning map (marked "Judgment, not measurement"), headline timeline, and review themes as a summary-of-findings table: one row per theme, a column per competitor with share and interval, and dot plots on one shared scale.
+3. **How this was made:** captures, the confidence scale, how claims were checked, and what couldn't be captured.
+
+Name review-theme codes and feature dimensions for readers with `"labels"` in `analysis.json`, e.g. `{"wait_eta": "Long waits or wrong ETAs"}`.
 
 Every number and quote carries its source, and each citation opens a popover with the captured words, source type, grade, date and screenshot crop. A printed copy carries the same evidence as a numbered appendix. `verify_report.py` re-resolves every value and fails on any mismatch or on any number in the text without a source. Re-run until `OK`. A real run for leadership needs the user's KITs and baseline: without them, set `scoped: false` and the report says it's a profile, not a recommendation.
 
