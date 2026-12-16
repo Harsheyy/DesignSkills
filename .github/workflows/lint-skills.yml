@@ -17,3 +17,5 @@ jobs:
           done
       - name: Python scripts compile
         run: python3 -m py_compile $(find . -path '*/scripts/*.py')
+      - name: Skill tests (fixtures + mutation sweep)
+        run: for t in $(find . -path '*/tests/test_*.py' -not -path './node_modules/*'); do python3 "$t" || exit 1; done

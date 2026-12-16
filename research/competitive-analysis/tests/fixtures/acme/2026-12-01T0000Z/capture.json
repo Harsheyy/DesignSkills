@@ -1,0 +1,212 @@
+{
+  "competitor": "Acme Health",
+  "captured_at": "2026-12-01T00:00:00Z",
+  "method": "firecrawl",
+  "steps": [
+    {
+      "n": 1,
+      "url": "https://acmehealth.example/pricing",
+      "action": "Open pricing",
+      "markdown": "01-pricing.md",
+      "markdown_sha256": "18951eefe90a61fae5150833e44e230025da2000b10c726177e558fa76a67ef8",
+      "currency": "USD",
+      "location": "US",
+      "loaded_state": "annual"
+    },
+    {
+      "n": 2,
+      "url": "https://acmehealth.example/security",
+      "action": "Open security",
+      "markdown": "02-security.md",
+      "markdown_sha256": "bee67fe10c986ed346f3118b7b902482193b3f8bfed9c6ee7f20bba2f78c9012"
+    },
+    {
+      "n": 3,
+      "url": "https://acmehealth.example/home",
+      "action": "Open home",
+      "markdown": "03-home.md",
+      "markdown_sha256": "5a35441d622110f3d091f2f78eb6871ecc92220fc137d390968698afe579e74f"
+    },
+    {
+      "n": 4,
+      "url": "https://acmehealth.example/reviews",
+      "action": "Open reviews",
+      "markdown": "04-reviews.md",
+      "markdown_sha256": "206eff18706b3cd1d054738ed71570423e2d09f8adcb9ba8e99a6604c0b6b969",
+      "kind": "reviews",
+      "source_type": "review"
+    },
+    {
+      "n": 5,
+      "url": "https://acmehealth.example/changelog",
+      "action": "Open changelog",
+      "markdown": "05-changelog.md",
+      "markdown_sha256": "9d23c9e8876506f1e8597b6cf9ae2deb2ebcedc32a2568e14e6fd97589c81f86"
+    }
+  ],
+  "claims": [
+    {
+      "id": "c1",
+      "dimension": "pricing",
+      "kind": "plan",
+      "name": "Clinic",
+      "price": "$29",
+      "period": "per provider / month, billed annually",
+      "step": 1,
+      "evidence": "$29 per provider / month, billed annually",
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c2",
+      "dimension": "pricing",
+      "kind": "pattern",
+      "pattern": "most popular badge",
+      "step": 1,
+      "evidence": "Clinic Most popular",
+      "note": "Steers to the middle tier",
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c3",
+      "dimension": "trust",
+      "kind": "feature",
+      "feature": "SSO",
+      "aliases": [
+        "SAML"
+      ],
+      "status": "no",
+      "tier": "Clinic",
+      "step": 1,
+      "evidence": "SSO available on Enterprise only.",
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c4",
+      "dimension": "features",
+      "kind": "feature",
+      "feature": "offline mode",
+      "aliases": [
+        "offline",
+        "works offline"
+      ],
+      "status": "unknown",
+      "pages_checked": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c5",
+      "dimension": "positioning",
+      "kind": "headline",
+      "step": 3,
+      "evidence": "The charting tool clinicians actually like",
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c6",
+      "dimension": "sentiment",
+      "kind": "theme",
+      "theme": "offline_gap",
+      "k": 1,
+      "n": 3,
+      "kappa": 1.0,
+      "anecdotal": true,
+      "date_range": "2026-10-02..2026-11-20",
+      "sources": [
+        "apple-app-store-us"
+      ],
+      "codebook": "fixture-v1",
+      "sampling": "random",
+      "claim": "1 of 3 sampled reviews asks for offline charting",
+      "quotes": [
+        {
+          "step": 4,
+          "evidence": "No way to chart when the clinic wifi drops"
+        }
+      ],
+      "source_type": "review",
+      "reliability": "C3"
+    },
+    {
+      "id": "c7",
+      "dimension": "trust",
+      "kind": "feature",
+      "feature": "BAA",
+      "aliases": [
+        "Business Associate Agreement"
+      ],
+      "status": "partial",
+      "tier": "Enterprise",
+      "step": 2,
+      "evidence": "We sign a Business Associate Agreement (BAA) with customers on the Enterprise plan.",
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c8",
+      "dimension": "momentum",
+      "kind": "changelog",
+      "date": "2026-11-20",
+      "step": 5,
+      "evidence": "Ambient scribe beta now available to Clinic customers.",
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c9",
+      "dimension": "positioning",
+      "kind": "absence",
+      "terms": [
+        "offline",
+        "no internet"
+      ],
+      "pages_checked": [
+        1,
+        3
+      ],
+      "claim": "Pricing and home pages never mention offline use",
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c10",
+      "dimension": "positioning",
+      "kind": "interpretation",
+      "claim": "Moving from charting toward ambient AI scribing",
+      "basis": [
+        "c5",
+        "c8"
+      ],
+      "source_type": "first_party"
+    },
+    {
+      "id": "c11",
+      "dimension": "integrations",
+      "kind": "integration",
+      "step": 3,
+      "evidence": "Integrates with 40+ lab and billing systems.",
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c12",
+      "dimension": "pricing",
+      "kind": "pattern",
+      "pattern": "annual-default toggle",
+      "step": 1,
+      "evidence": "Billed annually · Save 20%",
+      "note": "Opens on annual",
+      "source_type": "first_party",
+      "reliability": "B2"
+    }
+  ]
+}

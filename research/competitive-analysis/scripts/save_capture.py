@@ -37,7 +37,7 @@ def main(src, cdir, prefix):
     if shot and shot.startswith("http"):
         out = d / f"{prefix}.png"
         try:
-            req = urllib.request.Request(shot, headers={"User-Agent": "teardown-capture"})
+            req = urllib.request.Request(shot, headers={"User-Agent": "competitive-analysis-capture"})
             with urllib.request.urlopen(req, timeout=60) as r: out.write_bytes(r.read())
         except Exception as e:  # e.g. python.org Python on macOS without CA certificates
             r = subprocess.run(["curl", "-sSfL", "-o", str(out), shot], capture_output=True, text=True)

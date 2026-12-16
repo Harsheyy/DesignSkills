@@ -1,0 +1,40 @@
+{
+  "competitor": "OurChart",
+  "captured_at": "2026-12-01T00:00:00Z",
+  "method": "firecrawl",
+  "steps": [
+    {
+      "n": 1,
+      "url": "https://ourchart.example/pricing",
+      "action": "Open pricing",
+      "markdown": "01-pricing.md",
+      "markdown_sha256": "402e3e50f3504fbaaeedb8f18680a2a41220243b4e211e84ed6c32d17bd86ca3",
+      "currency": "USD"
+    }
+  ],
+  "claims": [
+    {
+      "id": "c1",
+      "dimension": "pricing",
+      "kind": "plan",
+      "name": "Team",
+      "price": "$25",
+      "period": "per provider per month",
+      "step": 1,
+      "evidence": "Team $25 per provider per month.",
+      "source_type": "first_party",
+      "reliability": "B2"
+    },
+    {
+      "id": "c2",
+      "dimension": "trust",
+      "kind": "feature",
+      "feature": "SSO",
+      "status": "yes",
+      "step": 1,
+      "evidence": "SSO included on every paid plan.",
+      "source_type": "first_party",
+      "reliability": "B2"
+    }
+  ]
+}
