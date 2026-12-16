@@ -49,11 +49,14 @@ The verifier rejects an opportunity missing either side, including one where any
 3–5 dated, falsifiable calls ("Acme moves SSO to its Business tier by 2027-06-30"), each citing its basis. Monitor mode re-captures, and the analyst scores each prediction hit or miss with `outcome_claims` once its date passes. The hit rate over time is how the analysis earns (or loses) trust.
 
 ## Report structure
-1. **Summary (one page):** the answer to each KIT, with its confidence and the claims behind it.
-2. **Profile card per competitor:** tier, captured_at, headline, pricing range, trust posture, top review themes (counts, κ), momentum, and anything not captured.
-3. **Matrices:** pricing, features (yes/partial/no/unknown heatmap with tiers), scorecard, canvas/ERRC, Kano.
-4. **Opportunities:** each with complaint quotes and per-rival absence evidence, side by side.
-5. **Predictions:** with dates.
-6. **Methods and gaps:** capture dates and methods, Wayback coverage (number of snapshots), review sources and sampling, κ per theme, what couldn't be captured and why (blocked sites, gated documents, currency mismatches), and which claims are first-party only.
+`scripts/render_report.py` builds the report from `analysis.json` (see SKILL.md step 5). Its order follows the Pyramid Principle: the answer first, then the support.
+1. **Summary (one screen, one printed page):** the recommendation, the decision requested, Situation/Complication/Question, and each KIT's answer with its confidence word and evidence flags.
+2. **Profile card per competitor:** tier, captured_at, headline, prices, trust posture, review themes (counts, κ), latest release, and anything not captured.
+3. **Opportunities:** complaint quotes beside each rival's absence evidence.
+4. **Matrices:** features heatmap, pricing, scorecard, canvas and ERRC, Kano, positioning map, headline timeline, review themes.
+5. **Predictions**, with dates.
+6. **Methods and gaps:** capture dates and methods, the confidence scale, how claims were checked, what couldn't be captured and why, and the labelled interpretations.
+
+Write each section title as its takeaway, and check it against its own chart: a cold reader caught a title saying a corner of the map was open while our own product sat in it.
 
 Label every interpretation as judgment, and every anecdotal theme as anecdotal.

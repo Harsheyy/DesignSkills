@@ -33,7 +33,7 @@ feature claim with status no/unknown or an absence claim (silence you checked, n
 predictions are dated after the analysis, cite a basis, and are scored (hit/miss with outcome_claims) only after
 their date.
 """
-import json, sys, pathlib, datetime, subprocess
+import json, re, sys, pathlib, datetime, subprocess
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from verify_evidence import load
 
@@ -59,8 +59,17 @@ def main(path, today=None):
         for cl in load(cd)[1]: claims[f'{c["name"]}/{cl.get("id")}'] = cl
     if not any(c.get("tier") == "baseline" for c in comps.values()):
         warns.append("no baseline row: add the user's own product (tier baseline) so the tables show where they stand")
+    for c in A.get("competitors", []):
+        for h in c.get("history", []):
+            hd = root / h
+            if not (hd / "capture.json").exists(): errs.append(f'competitor {c["name"]}: history capture {h} missing'); continue
+            r = subprocess.run([sys.executable, str(HERE / "verify_evidence.py"), str(hd), "--json"], capture_output=True, text=True)
+            if not json.loads(r.stdout or '{"ok": false}')["ok"]: errs.append(f'competitor {c["name"]}: history capture {h} fails verification')
+            for cl in load(hd)[1]: claims[f'{h}#{cl.get("id")}'] = cl
     kits = {k["id"]: k for k in A.get("kits", [])}
-    if not kits: errs.append("no kits: scope the analysis to 3-5 questions tied to decisions before capturing")
+    if not kits:
+        if A.get("scoped") is False: warns.append("not scoped: no KITs, so this renders as a competitor profile, not a recommendation")
+        else: errs.append("no kits: scope the analysis to 3-5 questions tied to decisions before capturing (or set scoped: false for a profile)")
     for k in kits.values():
         if not k.get("decision"): errs.append(f'kit {k["id"]}: name the decision it feeds')
 
@@ -128,6 +137,27 @@ def main(path, today=None):
             if (pr.get("scored_on") or "") < by and pr["outcome"] == "miss": errs.append(f"{L}: scored a miss before its date")
             refs(f"{L} outcome", pr.get("outcome_claims"))
         elif by < today: warns.append(f"{L}: its date has passed: re-capture and score it")
+
+    # prose tokens: {competitor/id}, {competitor/id:field}, {@/json/pointer}
+    def prose_fields(o, path=""):
+        if isinstance(o, dict):
+            for k, v in o.items(): yield from prose_fields(v, f"{path}/{k}")
+        elif isinstance(o, list):
+            for i, v in enumerate(o): yield from prose_fields(v, f"{path}/{i}")
+        elif isinstance(o, str): yield path, o
+    for path, text in prose_fields({k: A.get(k) for k in ("summary", "answers", "titles", "opportunities", "predictions", "kits")}):
+        for tok in re.findall(r"\{([^{}]+)\}", text):
+            if tok.startswith("@"):
+                try:
+                    o = A
+                    for part in [x for x in tok[1:].split("/") if x]: o = o[int(part)] if isinstance(o, list) else o[part]
+                except (KeyError, IndexError, ValueError): errs.append(f"{path}: token {{{tok}}} points at nothing in analysis.json")
+                continue
+            ref, _, field = tok.partition(":")
+            if ref not in claims: errs.append(f"{path}: token {{{tok}}}: claim {ref!r} not found")
+            elif field and field != "quote" and field not in claims[ref]: errs.append(f"{path}: token {{{tok}}}: claim has no field {field!r}")
+        if re.search(r"\d", re.sub(r"\{[^{}]+\}", "", text)) and (path.startswith("/titles/") or path.rsplit("/", 1)[-1] in ("situation", "complication", "question", "answer", "recommendation", "decision", "statement")) and not path.startswith("/kits/"):
+            errs.append(f"{path}: a number typed into prose; cite it with a {{competitor/id:field}} token so it traces to evidence")
 
     n_ref = len(claims)
     print(f"analysis: {len(comps)} competitors, {len(kits)} KITs, {n_ref} claims available, "
