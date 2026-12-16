@@ -1,0 +1,25 @@
+{
+  "competitor": "Acme Health",
+  "captured_at": "2026-09-01T00:00:00Z",
+  "method": "firecrawl",
+  "steps": [
+    {
+      "n": 1,
+      "url": "https://acmehealth.example/home",
+      "action": "Open home",
+      "markdown": "01-home.md",
+      "markdown_sha256": "2e9bea2c55f6089f5dcfe9591f65bbbe60274d76edc1ed7ee33d2a6ee26b9a41"
+    }
+  ],
+  "claims": [
+    {
+      "id": "c1",
+      "dimension": "positioning",
+      "kind": "headline",
+      "step": 1,
+      "evidence": "Charting software for small clinics",
+      "source_type": "first_party",
+      "reliability": "B2"
+    }
+  ]
+}

@@ -73,8 +73,30 @@ python3 <skill_dir>/scripts/verify_analysis.py analysis.json
 ```
 It re-verifies every capture, then checks that every KIT is answered, weights sum to 1, every score, placement and level cites real claims, map points are marked as judgment, and every opportunity has a review or internal theme **and** checked absence evidence for every rival. Re-run until `OK`.
 
-## 5. Report
-Follow the structure in `references/synthesis.md`: a one-page summary answering the KITs, a profile card per competitor, the matrices, the opportunities (complaint quotes beside each rival's absence evidence), dated predictions, and **methods and gaps** (capture dates and methods, Wayback coverage, review sources, sampling and κ, everything not captured and why, and which claims are first-party only). Label interpretations as judgment and anecdotal themes as anecdotal. If the user shared win/loss data, report how many opportunities it corroborates and how many it contradicts.
+## 5. Report: a leadership deliverable, generated, never hand-written
+Add to `analysis.json` what the report leads with, as prose that **cites instead of typing numbers**: `{Acme/c1}` is a citation, `{Acme/c1:price}` shows the value plus its citation, and `{@/predictions/0/by}` shows a value from `analysis.json`. `verify_analysis.py` refuses digits typed into prose.
+- `title`: the finding, as a sentence.
+- `summary`: `situation`, `complication`, `question`, `recommendation`, `decision` (what leadership is asked to approve).
+- `titles`: one **action title** per section, stating its takeaway ("SSO is expected, not a differentiator"), never a label ("Trust").
+- `sample: true` for sample data, `notice` for a confidentiality line, `author` for the byline. These are the user's call.
+- Optional: `history` on a competitor (its dated captures, oldest first), for the headline timeline.
+
+Optionally, on macOS: `python3 <skill_dir>/scripts/locate_quotes.py <capture dir>` finds each quote in its screenshot with OCR and keeps a crop only when a second OCR pass confirms it (`crops.json`). Without it the report has no crops. Never guess a crop: placing them by text position showed the wrong part of the page 5 times in 7.
+
+```bash
+python3 <skill_dir>/scripts/render_report.py analysis.json report.html
+python3 <skill_dir>/scripts/verify_report.py analysis.json report.html
+```
+`render_report.py` refuses to run unless `verify_analysis.py` passes. It writes one self-contained HTML file (no network, prints to PDF, light and dark) in this order:
+1. The one-screen summary: recommendation, decision requested, Situation/Complication/Question, and each KIT's answer with its confidence word (ICD 203, from the weakest Admiralty grade cited, and capped at "roughly even chance" for anecdotal themes), plus a "first-party evidence only" flag.
+2. Competitor cards, opportunities (customer quotes beside each rival's checked absence), the feature heatmap (unknown hatched, different from no), pricing, scorecard, strategy canvas with ERRC, Kano, positioning map (marked "Judgment, not measurement"), headline timeline, and review themes as counts or intervals.
+3. Predictions, then methods and gaps.
+
+Every number and quote carries its source, and each citation opens a popover with the captured words, source type, grade, date and screenshot crop. A printed copy carries the same evidence as a numbered appendix. `verify_report.py` re-resolves every value and fails on any mismatch or on any number in the text without a source. Re-run until `OK`. A real run for leadership needs the user's KITs and baseline: without them, set `scoped: false` and the report says it's a profile, not a recommendation.
+
+**Before sending it:** have a fresh agent with no context read only the first screen, then the whole report, and state the recommendation, each answer and its confidence. Compare with `analysis.json`. A cold reader caught a section title that contradicted its own chart, which no script can catch. If the user shares win/loss data, report how many opportunities it corroborates and how many it contradicts.
+
+Publish it as a private artifact if that server is available (the user decides whether to share it), and keep the HTML file.
 
 ## 6. Board (optional)
 In Figma or FigJam (`create_session`, then `/figma-use` or `/figma-use-figjam`): one row per competitor with screenshots in step order and annotation stickies under each (the pattern name and its quote), the capture date in each row title, then the positioning map (with axes and a "judgment" label) and a feature heatmap (yes/partial/no/unknown × competitor, baseline row first).

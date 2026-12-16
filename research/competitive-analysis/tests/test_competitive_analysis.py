@@ -10,11 +10,13 @@ fixtures/ holds a fake market: Acme Health (two dated captures), Beta Notes, the
    changed, two quotes spliced, pointed at another step). Every non-equivalent mutant must be caught:
    the catch rate is printed and must be 100%.
 4. Monitor mode: the diff between Acme's two captures reports each planted change and nothing else.
+5. Report: the rendered HTML verifies, is byte-identical across renders, and any edit to a number, quote or
+   chart value in it, or a number typed into it, fails verify_report.
 """
 import copy, io, json, re, shutil, sys, tempfile, unittest, contextlib, pathlib
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
-import verify_evidence as ve, verify_analysis as va, diff_captures as dc
+import verify_evidence as ve, verify_analysis as va, diff_captures as dc, render_report as rr, verify_report as vr
 
 FX = HERE / "fixtures"
 ACME, ACME2 = FX / "acme/2026-12-01T0000Z", FX / "acme/2026-12-15T0000Z"
@@ -174,6 +176,58 @@ class Monitor(unittest.TestCase):
     def test_same_capture_has_no_changes(self):
         code, out = run(dc.main, str(ACME), str(ACME))
         self.assertEqual(code, 0, out)
+
+class Report(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = pathlib.Path(tempfile.mkdtemp())
+        cls.html = (cls.tmp / "r.html")
+        for mode in ("popover", "footnote"):
+            cls.__dict__  # noqa
+        cls.text = rr.Report(rr.Data(str(FX / "analysis.json"))).render()
+        cls.html.write_text(cls.text)
+    @classmethod
+    def tearDownClass(cls): shutil.rmtree(cls.tmp)
+
+    def check(self, text):
+        p = self.tmp / "m.html"; p.write_text(text)
+        return run(vr.main, str(FX / "analysis.json"), str(p))
+
+    def test_report_verifies_in_every_evidence_mode(self):
+        for mode in ("popover", "footnote", "drawer"):
+            code, out = self.check(rr.Report(rr.Data(str(FX / "analysis.json")), evidence=mode).render())
+            self.assertEqual(code, 0, f"{mode}: {out}")
+    def test_deterministic(self):
+        self.assertEqual(self.text, rr.Report(rr.Data(str(FX / "analysis.json"))).render())
+    def test_answers_lead_with_confidence(self):
+        self.assertIn("Likely</span>", self.text)            # K1: weakest grade B2 -> likely
+        self.assertIn("Roughly even chance</span>", self.text) # K2: rests on an anecdotal theme
+
+    def mutate(self, old, new, needle):
+        self.assertIn(old, self.text, f"fixture no longer contains {old!r}")
+        code, out = self.check(self.text.replace(old, new, 1))
+        self.assertEqual(code, 1, out); self.assertIn(needle.lower(), out.lower())
+    def test_edited_price(self):
+        self.mutate('data-src="claim:Acme Health/c1:price">$29<', 'data-src="claim:Acme Health/c1:price">$19<', "source says")
+    def test_edited_quote(self):
+        self.mutate("No way to chart when the clinic wifi drops", "No way to chart when the clinic wifi is slow", "source says")
+    def test_edited_chart_value(self):
+        self.mutate('data-src="analysis:/canvas/levels/1/level" data-value="1"', 'data-src="analysis:/canvas/levels/1/level" data-value="4"', "source says")
+    def test_edited_weighted_total(self):
+        self.mutate('data-src="calc:weighted:OurChart">4.2<', 'data-src="calc:weighted:OurChart">4.8<', "source says")
+    def test_number_typed_into_prose(self):
+        self.mutate("Should we keep SSO on every paid plan", "Should we keep SSO on all 3 paid plans", "no source")
+    def test_citation_to_a_claim_that_does_not_exist(self):
+        self.mutate('data-claim="Acme Health/c3"', 'data-claim="Acme Health/c99"', "not a verified claim")
+    def test_committed_example_is_current(self):
+        ex = HERE.parent.parent.parent / "examples" / "sample-competitive-analysis.html"
+        self.assertEqual(ex.read_text(), self.text, "examples/sample-competitive-analysis.html is stale: re-render it with render_report.py")
+    def test_number_typed_into_analysis_prose_is_refused(self):
+        A = json.loads((FX / "analysis.json").read_text()); A["summary"]["recommendation"] += " Saves 40% of churn."
+        p = FX / "_typed.json"; p.write_text(json.dumps(A))
+        try: code, out = run(va.main, str(p), "2026-12-16")
+        finally: p.unlink()
+        self.assertEqual(code, 1); self.assertIn("number typed into prose", out)
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

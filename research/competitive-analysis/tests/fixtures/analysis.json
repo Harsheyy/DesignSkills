@@ -1,6 +1,9 @@
 {
   "date": "2026-12-16",
   "depth": "standard",
+  "sample": true,
+  "title": "Small clinics: win on SSO, build offline next",
+  "doc_title": "Small clinics competitive analysis",
   "kits": [
     {
       "id": "K1",
@@ -15,11 +18,35 @@
       "by": "2027-02-15"
     }
   ],
+  "summary": {
+    "situation": "Small clinics choose charting tools on price and on whether IT can manage logins.",
+    "complication": "Acme Health, the direct rival, keeps SSO on Enterprise only {Acme Health/c3}, and Beta Notes has none {Beta Notes/c2}, while we include it on every paid plan {OurChart/c2}.",
+    "question": "Should we keep SSO on every paid plan, and what should we build next?",
+    "recommendation": "Keep SSO on every paid plan and lead with it in sales; make offline charting next quarter's bet.",
+    "decision": "Approve keeping SSO on all paid plans through the pricing review, and fund an offline-charting discovery sprint."
+  },
+  "titles": {
+    "profiles": "Acme leads on price transparency; only we include SSO below enterprise",
+    "opportunities": "Offline charting is the gap no rival answers",
+    "features": "SSO and offline split the market",
+    "pricing": "Acme's Clinic tier anchors the market price",
+    "scorecard": "We lead on SSO access; Acme leads on entry price",
+    "canvas": "Everyone competes on price; only we raise SSO access",
+    "kano": "SSO is expected, not a differentiator, so keeping it protects deals",
+    "map": "Acme sits clinical and sales-led; we hold the self-serve clinical corner alone",
+    "history": "Acme is moving its story from software to clinicians",
+    "themes": "Reliability and offline access are what clinicians complain about",
+    "predictions": "Watch Acme's SSO tier next"
+  },
   "competitors": [
     {
       "name": "Acme Health",
       "tier": "direct",
-      "capture": "acme/2026-12-01T0000Z"
+      "capture": "acme/2026-12-01T0000Z",
+      "history": [
+        "acme/2026-09-01T0000Z",
+        "acme/2026-12-01T0000Z"
+      ]
     },
     {
       "name": "Beta Notes",
@@ -39,7 +66,7 @@
   "answers": [
     {
       "kit": "K1",
-      "answer": "Yes: Acme gates SSO to Enterprise and Beta has none.",
+      "answer": "Yes. Acme's pricing page says {Acme Health/c3:evidence} Beta Notes has no SSO on any plan, so we are the only self-serve option with it.",
       "claims": [
         "Acme Health/c3",
         "Beta Notes/c2",
@@ -48,9 +75,12 @@
     },
     {
       "kit": "K2",
-      "answer": "Offline charting (anecdotal, 1 of 3).",
+      "answer": "Offline charting: clinicians ask for it ({Acme Health/c6:k} of {Acme Health/c6:n} sampled reviews, anecdotal) and no rival offers or mentions it.",
       "claims": [
-        "Acme Health/c6"
+        "Acme Health/c6",
+        "Acme Health/c4",
+        "Acme Health/c9",
+        "Beta Notes/c3"
       ]
     }
   ],
@@ -103,12 +133,28 @@
         "claims": [
           "Acme Health/c1"
         ]
+      },
+      {
+        "competitor": "Beta Notes",
+        "criterion": "Entry price",
+        "score": 4,
+        "claims": [
+          "Beta Notes/c1"
+        ]
+      },
+      {
+        "competitor": "OurChart",
+        "criterion": "Entry price",
+        "score": 3,
+        "claims": [
+          "OurChart/c1"
+        ]
       }
     ]
   },
   "positioning_map": {
-    "x": "Generalist <-> Clinical",
-    "y": "Self-serve <-> Sales-led",
+    "x": "Generalist to clinical",
+    "y": "Self-serve to sales-led",
     "points": [
       {
         "competitor": "Acme Health",
@@ -119,29 +165,116 @@
           "Acme Health/c3"
         ],
         "judgment": true
+      },
+      {
+        "competitor": "Beta Notes",
+        "x": 0.5,
+        "y": 0.2,
+        "claims": [
+          "Beta Notes/c1"
+        ],
+        "judgment": true
+      },
+      {
+        "competitor": "OurChart",
+        "x": 0.7,
+        "y": 0.3,
+        "claims": [
+          "OurChart/c1",
+          "OurChart/c2"
+        ],
+        "judgment": true
       }
     ]
   },
   "canvas": {
     "factors": [
       "Entry price",
-      "SSO"
+      "SSO access",
+      "Offline",
+      "Compliance"
     ],
     "levels": [
       {
         "competitor": "Acme Health",
-        "factor": "SSO",
+        "factor": "Entry price",
+        "level": 3,
+        "claims": [
+          "Acme Health/c1"
+        ]
+      },
+      {
+        "competitor": "Acme Health",
+        "factor": "SSO access",
         "level": 1,
         "claims": [
           "Acme Health/c3"
+        ]
+      },
+      {
+        "competitor": "Acme Health",
+        "factor": "Offline",
+        "level": 0,
+        "claims": [
+          "Acme Health/c4"
+        ]
+      },
+      {
+        "competitor": "Acme Health",
+        "factor": "Compliance",
+        "level": 4,
+        "claims": [
+          "Acme Health/c7"
+        ]
+      },
+      {
+        "competitor": "Beta Notes",
+        "factor": "Entry price",
+        "level": 4,
+        "claims": [
+          "Beta Notes/c1"
+        ]
+      },
+      {
+        "competitor": "Beta Notes",
+        "factor": "SSO access",
+        "level": 0,
+        "claims": [
+          "Beta Notes/c2"
+        ]
+      },
+      {
+        "competitor": "Beta Notes",
+        "factor": "Offline",
+        "level": 0,
+        "claims": [
+          "Beta Notes/c3"
+        ]
+      },
+      {
+        "competitor": "OurChart",
+        "factor": "Entry price",
+        "level": 3,
+        "claims": [
+          "OurChart/c1"
+        ]
+      },
+      {
+        "competitor": "OurChart",
+        "factor": "SSO access",
+        "level": 5,
+        "claims": [
+          "OurChart/c2"
         ]
       }
     ],
     "errc": {
       "eliminate": [],
-      "reduce": [],
+      "reduce": [
+        "Enterprise-only gating"
+      ],
       "raise": [
-        "SSO"
+        "SSO access"
       ],
       "create": [
         "Offline charting"
@@ -153,7 +286,15 @@
       "factor": "SSO",
       "category": "must-be",
       "claims": [
-        "Acme Health/c3"
+        "Acme Health/c3",
+        "Beta Notes/c2"
+      ]
+    },
+    {
+      "factor": "Offline charting",
+      "category": "attractive",
+      "claims": [
+        "Acme Health/c6"
       ]
     }
   ],
@@ -188,7 +329,7 @@
     {
       "id": "P1",
       "competitor": "Acme Health",
-      "statement": "Acme moves SSO down to its Clinic tier",
+      "statement": "Acme moves SSO down to its Clinic tier by {@/predictions/0/by}.",
       "by": "2027-06-30",
       "basis": [
         "Acme Health/c3",
