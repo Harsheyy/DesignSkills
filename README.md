@@ -61,22 +61,22 @@ The Figma skills need the [Figma MCP server](https://help.figma.com/hc/en-us/art
 | Skill | Specialty | When to Use | Status |
 |---|---|---|---|
 | 📐 [Drift Detector](design-systems/drift-detector/SKILL.md) | Detached instances, unbound colours/spacing/radii, raw instance overrides, Code Connect mismatches; a reproducible health score and a reset / rebind / snap / decide fix list | Design-system audits, token-coverage checks, "are we using our components?" | ✅ Ready |
-| 🧩 [Edge-State Generator](design-systems/edge-state-generator/SKILL.md) | Builds empty, loading, error, offline, permission-denied and long-content frames from your own components, then drift-checks them | A happy-path screen is done and the other states aren't | 🧪 Draft |
+| 🧩 [Edge-State Generator](design-systems/edge-state-generator/SKILL.md) | Builds empty, loading, error, offline, permission-denied and long-content frames from your own components, never fakes a missing one, then checks each for unbound values, clipped or colliding text and contrast | A happy-path screen is done and the other states aren't | ✅ Ready |
 
 ### 🧪 Research Division
 
 | Skill | Specialty | When to Use | Status |
 |---|---|---|---|
-| 🗂️ [Research Synthesis](research/research-synthesis/SKILL.md) | Interview transcripts → FigJam affinity map; every quote verified verbatim against its transcript by a script | After a round of user interviews | 🧪 Draft (quote verifier tested) |
-| 🔭 [Competitive Teardown](research/competitive-teardown/SKILL.md) | Step-by-step, dated captures of competitor onboarding and pricing flows with pattern annotations; optional weekly change monitor | Competitor analysis, pattern libraries, tracking pricing changes | 🧪 Draft |
+| 🗂️ [Research Synthesis](research/research-synthesis/SKILL.md) | Interview transcripts → FigJam affinity map; every quote verified verbatim against its transcript, findings vs. signals counted by script, and the finished board read back and checked against the synthesis | After a round of user interviews | ✅ Ready |
+| 🔭 [Competitive Teardown](research/competitive-teardown/SKILL.md) | Dated captures of competitor pricing and onboarding pages, saved byte for byte; every plan and pattern quotes the page and is checked by script; a deterministic diff for weekly monitoring | Competitor analysis, pattern libraries, tracking pricing changes | ✅ Ready |
 
-**✅ Ready**: tested end to end on seeded Figma files with known defects. **🧪 Draft**: procedure written, not yet tested end to end.
+**✅ Ready**: run end to end by a fresh agent on test material with planted problems and an answer key written in advance, and fixed until it passed.
 
 ---
 
 ## 🔧 How It Works
 
-Design Critique and Drift Detector share one read-only Plugin API script, `figma-audit.js`, which walks the node tree, not a screenshot:
+Design Critique, Drift Detector and Edge-State Generator share one read-only Plugin API script, `figma-audit.js`, which walks the node tree, not a screenshot:
 
 - **Contrast:** composites each text layer over every layer painted beneath it (parents *and* sibling panels), including translucency, gradients (worst case) and overlays, quantizes to 8-bit, and applies WCAG's relative-luminance formula and large-text thresholds. Disabled controls are exempt; text dimmed behind a modal scrim isn't graded.
 - **Targets, labels, text size, hierarchy:** from bounding boxes, layer visibility and font metrics. Nav bars and button labels are never mistaken for the page heading.
@@ -92,6 +92,9 @@ The model does what a script can't (heuristics, copy, severity), and every judgm
 - Backgrounds are sampled at the text's centre; vector shapes behind text aren't treated as backgrounds.
 - Code Connect needs a Figma Organization/Enterprise plan; without it the code-parity metric is left out of the score, not scored as 0.
 - Typography binding isn't scored yet.
+- **Edge states:** text overrides inside instances can't fix a component that clips; the skill reports the component instead. Loading is skipped when there's no skeleton component.
+- **Research synthesis:** the checker can't recognise a lone first name left in a quote, so a person still reads the redactions. Connector checks run only when the board read-back includes connectors.
+- **Competitive teardown:** logged-out public pages only. Without a browser or scrape actions, only the state a page opens in (e.g. annual billing) is captured. Evidence that only shows in a screenshot is marked as not script-checked.
 
 ---
 

@@ -3,11 +3,12 @@
 // Usage: replace TARGET_ID below with the frame's node id ("12:34"), then send
 // the whole file as `code`. Read-only: it never mutates the canvas.
 //
-// Shared by the design-critique and drift-detector skills. Keep both copies
-// identical: scripts/lint-skills.sh (run in CI) fails if they differ.
+// One script, shipped identically in each skill that uses it (design-critique, drift-detector,
+// edge-state-generator), so every skill folder works on its own. In the DesignSkills repo, CI fails
+// if the copies differ.
 
 const TARGET_ID = '__TARGET_ID__';
-const AUDIT_VERSION = '1.6.1';
+const AUDIT_VERSION = '1.6.2';
 // Return-size budget. Metrics are always complete; long finding lists are capped
 // (most severe kept) and every cut is reported in `truncation`. Never silent.
 const OUTPUT_BUDGET_BYTES = 60000;
@@ -15,6 +16,7 @@ const OUTPUT_BUDGET_BYTES = 60000;
 // ---------- helpers ----------
 const root = await figma.getNodeByIdAsync(TARGET_ID);
 if (!root || !('children' in root)) return { error: `Node ${TARGET_ID} not found or has no children` };
+{ let pg = root; while (pg && pg.type !== 'PAGE') pg = pg.parent; if (pg && figma.currentPage !== pg) await figma.setCurrentPageAsync(pg); }
 
 const toHex = c => '#' + [c.r, c.g, c.b].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
 const lin = x => (x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4));
@@ -252,7 +254,7 @@ for (const n of all) {
   const nm = n.name.toLowerCase();
   const mainName = n.type === 'INSTANCE' ? ((await n.getMainComponentAsync())?.parent?.type === 'COMPONENT_SET' ? (await n.getMainComponentAsync()).parent.name : (await n.getMainComponentAsync())?.name || '').toLowerCase() : '';
   if (n.type === 'INSTANCE') instMainName.set(n.id, mainName);
-  const interactive = /\b(button|btn|close|back|menu|icon ?button|link|checkbox|radio|switch|toggle|tab|chip|cta)\b/.test(nm + ' ' + mainName) || (n.reactions && n.reactions.length > 0);
+  const interactive = /\b(button|btn|close|back|menu|icon ?button|link|checkbox|radio|switch|toggle|tab|chip|cta|action|retry|dismiss|undo)\b/.test(nm + ' ' + mainName) || (n.reactions && n.reactions.length > 0);
   // Controls inside a non-interactive instance (e.g. the back button inside a NavBar) are checked too;
   // inside an interactive instance (a Button's label/icon) they're part of that one target.
   const hostInst = insideInstance(n);

@@ -61,7 +61,7 @@ For a page: sum the raw counts across frames first, then compute (don't average 
 Grades: 90–100 healthy · 75–89 drifting · 50–74 at risk · <50 off-system.
 
 ### 5. Report
-Write the report as Markdown (template: `references/report-template.md`). Put it where the user asks; default `./drift-report-<frame-name>-<YYYY-MM-DD>.md`. Always record the weights used. It includes the score, the metric table with raw counts, the fix list grouped rebind / snap / decide, each finding with a node link `https://www.figma.com/design/<fileKey>?node-id=<id with : → ->` (for an instance sublayer `I12:3;4:5`, link the top-level instance `12-3` and name the layer), the Code Connect status, and the audit script version.
+Write the report as Markdown (template: `references/report-template.md`). Put it where the user asks; default `./drift-report-<frame-name>-<YYYY-MM-DD>.md`. Always record the weights used. It includes the score, the metric table with raw counts, the fix list grouped reset / rebind / snap / decide, each finding with a node link `https://www.figma.com/design/<fileKey>?node-id=<id with : → ->` (for an instance sublayer `I12:3;4:5`, link the top-level instance `12-3` and name the layer), the Code Connect status, and the audit script version.
 
 Optionally, and only after the user approves the exact text, pin one Figma comment on the frame with the score and the top 3 fixes, using the `dc:`-style fingerprint `dd:summary:<frameId>` so re-runs update it instead of stacking.
 

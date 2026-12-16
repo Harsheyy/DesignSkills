@@ -19,7 +19,7 @@ Divisions are listed in [`divisions.json`](divisions.json). To add one: create t
 - **Say what it can't check.** A "couldn't verify" line beats a confident guess.
 
 ## Shared audit script
-`figma-audit.js` is used by `design-critique` and `drift-detector`. Edit one copy, copy it over the other, and bump `AUDIT_VERSION`. The lint fails if the copies differ.
+`figma-audit.js` is used by `design-critique`, `drift-detector` and `edge-state-generator`. Edit one copy, copy it over the others, and bump `AUDIT_VERSION`. The lint fails if the copies differ.
 
 ## Before opening a PR
 ```bash

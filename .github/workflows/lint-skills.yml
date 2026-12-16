@@ -10,8 +10,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: scripts/lint-skills.sh
-      - name: Audit script parses
+      - name: Plugin scripts parse
         run: |
-          node -e "new (Object.getPrototypeOf(async function(){}).constructor)('figma', require('fs').readFileSync('design-systems/drift-detector/scripts/figma-audit.js','utf8'))"
-      - name: Quote verifier parses
-        run: python3 -m py_compile research/research-synthesis/scripts/verify_quotes.py
+          for f in $(find . -path ./node_modules -prune -o -path '*/scripts/*.js' -print); do
+            node -e "new (Object.getPrototypeOf(async function(){}).constructor)('figma', require('fs').readFileSync(process.argv[1],'utf8'))" "$f" && echo "ok $f"
+          done
+      - name: Python scripts compile
+        run: python3 -m py_compile $(find . -path '*/scripts/*.py')
