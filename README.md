@@ -59,6 +59,7 @@ Blind run 1 scored 10/10 but was **contaminated**: the comment examples in the s
 - Code Connect requires a Figma Organization/Enterprise plan; without it, the code-parity metric is omitted rather than scored as 0.
 - Typography binding isn't scored in v1.
 - Backgrounds are found by paint order at the text's centre point, so a layer under only part of a long text line can be missed. Vector shapes (blobs, illustrations) behind text are not treated as backgrounds.
+- The token inventory reads every local variable in one pass; very large token sets (thousands of variables) may be slow.
 - Disabled state is read from layer names and component properties (`State=Disabled`, `disabled=true`). A control that only *looks* disabled is measured normally.
 
 ## License

@@ -204,5 +204,21 @@ await test('v1.5: text under a full-frame modal scrim is not graded; the sheet o
   assert.equal(r.critique.textsUnderScrim, 1);
 });
 
+await test('v1.6: overrides flagged, overridden instances named, out-of-scope exact match, unrounded exactness', async () => {
+  const { figma, root } = stressScreen(2);
+  const r = await run(figma, root.id);
+  assert.equal(r.drift.metrics.rawOverrideInstanceIds.length, 2);
+  assert.ok(r.drift.findings.filter(f => f.override).length >= 2);
+  const m = makeFigma(); const { N, defineVar } = m;
+  defineVar('color/border/default', 'COLOR', hex('#78716C'), ['STROKE_COLOR']);
+  defineVar('color/text/secondary', 'COLOR', hex('#57534E'), ['TEXT_FILL']);
+  const page = new N('PAGE', 'P'); const f = new N('FRAME', 'F', { width: 390, height: 844 }); page.append(f);
+  f.append(new N('TEXT', 'Legal', { characters: 'x', fontSize: 10, fontName: { family: 'Inter', style: 'Regular' }, fills: [solid('#78716C')] }));
+  const r2 = await run(m.figma, f.id);
+  const legal = r2.drift.findings.find(x => x.path.endsWith('Legal'));
+  assert.equal(legal.nearestToken.outOfScopeExactMatch.name, 'color/border/default');
+  assert.equal(legal.exactTokenMatch, false);
+});
+
 console.log(failures ? `\n${failures} failed` : '\nall passed');
 process.exit(failures ? 1 : 0);

@@ -7,7 +7,7 @@
 // identical: CI (evals/test-audit.mjs) fails if they differ.
 
 const TARGET_ID = '__TARGET_ID__';
-const AUDIT_VERSION = '1.5.0';
+const AUDIT_VERSION = '1.6.0';
 // Return-size budget. Metrics are always complete; long finding lists are capped
 // (most severe kept) and every cut is reported in `truncation`. Never silent.
 const OUTPUT_BUDGET_BYTES = 60000;
@@ -123,8 +123,11 @@ const nearestColor = (c, scope) => {
   const ok = t => !scope || t.scopes.includes(scope) || t.scopes.includes('ALL_SCOPES') || (scope !== 'STROKE_COLOR' && t.scopes.includes('ALL_FILLS'));
   let pool = colorTokens.filter(ok); const scopeFallback = pool.length === 0; if (scopeFallback) pool = colorTokens;
   let best = null;
-  for (const t of pool) { const d = Math.hypot(c.r - t.c.r, c.g - t.c.g, c.b - t.c.b) * 255; if (!best || d < best.d) best = { name: t.name, hex: t.hex, d: Math.round(d * 10) / 10 }; }
+  for (const t of pool) { const d = Math.hypot(c.r - t.c.r, c.g - t.c.g, c.b - t.c.b) * 255; if (!best || d < best.dRaw) best = { name: t.name, hex: t.hex, dRaw: d }; }
+  if (best) { best.d = Math.round(best.dRaw * 10) / 10; best.exact = best.dRaw < 1; delete best.dRaw; }
   if (best && scopeFallback) best.scopeFallback = true;
+  // Same colour exists as a token, but its scopes forbid this use (e.g. a stroke-only token on text).
+  if (best && !best.exact && !scopeFallback) { const o = colorTokens.find(t => !pool.includes(t) && Math.hypot(c.r - t.c.r, c.g - t.c.g, c.b - t.c.b) * 255 < 1); if (o) best.outOfScopeExactMatch = { name: o.name, scopes: o.scopes }; }
   return best;
 };
 const nearestFloat = (n, scope) => {
@@ -165,7 +168,7 @@ const checkPaints = (n, field, styleId) => {
   }
   if (!unbound.length) return false;
   const near = nearestColor(unbound[0].color, scopeFor(n, field));
-  drift.push({ rule: 'hardcoded-color', nodeId: n.id, path: path(n), field, value: toHex(unbound[0].color), unboundPaints: unbound.length, otherValues: unbound.slice(1).map(p => toHex(p.color)), nearestToken: near, exactTokenMatch: !!near && near.d < 1 });
+  drift.push({ rule: 'hardcoded-color', nodeId: n.id, path: path(n), field, value: toHex(unbound[0].color), unboundPaints: unbound.length, otherValues: unbound.slice(1).map(p => toHex(p.color)), nearestToken: near, exactTokenMatch: !!near && !!near.exact, override: !!insideInstance(n) || n.type === 'INSTANCE' });
   return true;
 };
 const SPACING = ['itemSpacing', 'counterAxisSpacing', 'paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom'];
@@ -182,7 +185,7 @@ const checkNums = (n, props, rule, scope) => {
     byValue.get(n[p]).push(p);
   }
   for (const [value, fields] of byValue) {
-    drift.push({ rule, nodeId: n.id, path: path(n), field: fields[0], fields, value, nearestToken: nearestFloat(value, scope), onScale: floatTokens.some(t => t.value === value && (!scope || t.scopes.includes(scope) || t.scopes.includes('ALL_SCOPES'))) });
+    drift.push({ rule, nodeId: n.id, path: path(n), override: !!insideInstance(n) || n.type === 'INSTANCE', field: fields[0], fields, value, nearestToken: nearestFloat(value, scope), onScale: floatTokens.some(t => t.value === value && (!scope || t.scopes.includes(scope) || t.scopes.includes('ALL_SCOPES'))) });
   }
   return byValue.size > 0;
 };
@@ -332,7 +335,7 @@ const result = {
     textsInReadingOrder: sortedTexts.map(({ nodeId, text, size, weight, contrast }) => ({ nodeId, text: clip(text, 60), size, weight, contrast })),
   },
   drift: {
-    metrics: { boundVariableSources: [...sources.values()], checkable, bound, tokenCoverage: +tokenCoverage.toFixed(4), instances, detached, componentIntegrity: +componentIntegrity.toFixed(4), instancesWithRawOverrides, overrideHygiene: +overrideHygiene.toFixed(4) },
+    metrics: { boundVariableSources: [...sources.values()], checkable, bound, tokenCoverage: +tokenCoverage.toFixed(4), instances, detached, componentIntegrity: +componentIntegrity.toFixed(4), instancesWithRawOverrides, rawOverrideInstanceIds: [...rawInstances].slice(0, 50), overrideHygiene: +overrideHygiene.toFixed(4) },
     // Most actionable first: detached, then colour, radius, spacing.
     findings: drift.map(slim).sort((a, b) => ['detached-instance', 'hardcoded-color', 'hardcoded-radius', 'hardcoded-spacing'].indexOf(a.rule) - ['detached-instance', 'hardcoded-color', 'hardcoded-radius', 'hardcoded-spacing'].indexOf(b.rule)),
     findingCounts: drift.reduce((m, d) => (m[d.rule] = (m[d.rule] || 0) + 1, m), {}),

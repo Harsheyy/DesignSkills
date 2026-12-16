@@ -1,0 +1,183 @@
+{
+  "frames": [
+    {
+      "frameId": "1:51",
+      "frameName": "Browse",
+      "score": 85,
+      "metrics": {
+        "checkable": 27,
+        "bound": 25,
+        "tokenCoverage": 0.9259,
+        "instances": 4,
+        "detached": 1,
+        "componentIntegrity": 0.8,
+        "instancesWithRawOverrides": 1,
+        "overrideHygiene": 0.75,
+        "codeParity": null,
+        "boundVariableSources": [
+          {
+            "collection": "Pebble",
+            "remote": false,
+            "variablesUsed": 11
+          }
+        ]
+      },
+      "findings": [
+        {
+          "rule": "detached-instance",
+          "nodeId": "1:82",
+          "field": null,
+          "value": "detached from local component ProductCard (1:47)",
+          "bucket": "detached",
+          "suggestion": "Replace with a ProductCard (1:47) instance; re-apply Apples / $2.99 content as overrides"
+        },
+        {
+          "rule": "hardcoded-color",
+          "nodeId": "I1:70;1:50",
+          "field": "fills",
+          "value": "#A8A29E",
+          "bucket": "rebind",
+          "suggestion": "Value equals color/disabled/text (#A8A29E, \u03940). Mechanically a rebind, BUT this is a raw override on an active price and fails contrast (2.52:1 vs 4.5). Recommended: reset the override so it inherits the component price colour; do not bind it to a disabled token."
+        },
+        {
+          "rule": "hardcoded-spacing",
+          "nodeId": "1:65",
+          "field": "itemSpacing",
+          "value": 10,
+          "bucket": "decide",
+          "suggestion": "Tie: 10 is equidistant from space/8 and space/12 (nearestToken.tie=true). Pick one (or add space/10 to the scale)."
+        }
+      ]
+    },
+    {
+      "frameId": "1:86",
+      "frameName": "Checkout",
+      "score": 84,
+      "metrics": {
+        "checkable": 19,
+        "bound": 13,
+        "tokenCoverage": 0.6842,
+        "instances": 5,
+        "detached": 0,
+        "componentIntegrity": 1.0,
+        "instancesWithRawOverrides": 0,
+        "overrideHygiene": 1.0,
+        "codeParity": null,
+        "boundVariableSources": [
+          {
+            "collection": "Pebble",
+            "remote": false,
+            "variablesUsed": 6
+          }
+        ]
+      },
+      "findings": [
+        {
+          "rule": "hardcoded-color",
+          "nodeId": "1:93",
+          "field": "fills",
+          "value": "#F5F5F5",
+          "bucket": "snap",
+          "suggestion": "Bind to color/bg/subtle (#F5F5F4, \u03941.0)"
+        },
+        {
+          "rule": "hardcoded-color",
+          "nodeId": "1:110",
+          "field": "fills",
+          "value": "#78716C",
+          "bucket": "decide",
+          "suggestion": "Nearest TEXT_FILL token is color/text/secondary (#57534E, \u039453.7). The same hex exists as color/border/default but that token is STROKE_COLOR-scoped. Decide: use color/text/secondary, or add a text/tertiary token. (Also 10px text.)"
+        },
+        {
+          "rule": "hardcoded-radius",
+          "nodeId": "1:93",
+          "field": "topLeftRadius, topRightRadius, bottomLeftRadius, bottomRightRadius",
+          "value": 10,
+          "bucket": "snap",
+          "suggestion": "Bind all four corners to radius/md (8, \u03942; radius/lg 16 is \u03946, so no tie)"
+        }
+      ]
+    },
+    {
+      "frameId": "1:111",
+      "frameName": "Substitute item",
+      "score": 88,
+      "metrics": {
+        "checkable": 18,
+        "bound": 16,
+        "tokenCoverage": 0.8889,
+        "instances": 3,
+        "detached": 0,
+        "componentIntegrity": 1.0,
+        "instancesWithRawOverrides": 1,
+        "overrideHygiene": 0.6667,
+        "codeParity": null,
+        "boundVariableSources": [
+          {
+            "collection": "Pebble",
+            "remote": false,
+            "variablesUsed": 7
+          }
+        ]
+      },
+      "findings": [
+        {
+          "rule": "hardcoded-color",
+          "nodeId": "I1:128;1:30",
+          "field": "fills",
+          "value": "#A8A29E",
+          "bucket": "rebind",
+          "suggestion": "Value equals color/disabled/text (\u03940). Mechanically a rebind, BUT it is a raw override on an enabled button label that makes it look disabled and fails contrast (2.52:1). Recommended: reset the override (or use the proper Button variant), not bind to the disabled token."
+        },
+        {
+          "rule": "hardcoded-color",
+          "nodeId": "1:119",
+          "field": "fills",
+          "value": "#000000",
+          "bucket": "decide",
+          "suggestion": "No scrim/overlay token. Nearest is color/bg/inverse (#1C1917, \u039444). Decide: add a color/bg/scrim token or bind to bg/inverse."
+        }
+      ]
+    },
+    {
+      "frameId": "1:130",
+      "frameName": "Order placed",
+      "score": 100,
+      "metrics": {
+        "checkable": 4,
+        "bound": 4,
+        "tokenCoverage": 1.0,
+        "instances": 2,
+        "detached": 0,
+        "componentIntegrity": 1.0,
+        "instancesWithRawOverrides": 0,
+        "overrideHygiene": 1.0,
+        "codeParity": null,
+        "boundVariableSources": [
+          {
+            "collection": "Pebble",
+            "remote": false,
+            "variablesUsed": 4
+          }
+        ]
+      },
+      "findings": []
+    }
+  ],
+  "auditVersion": "1.5.0",
+  "weights": {
+    "tokenCoverage": 0.5,
+    "componentIntegrity": 0.3,
+    "overrideHygiene": 0.2
+  },
+  "codeConnect": "not configured",
+  "aggregate": {
+    "checkable": 68,
+    "bound": 58,
+    "instances": 14,
+    "detached": 1,
+    "instancesWithRawOverrides": 2,
+    "score": 88
+  },
+  "issues": "1) Rebind bucket is purely numeric and can recommend the wrong fix. Both 'rebind' findings (Browse I1:70;1:50 price, Substitute I1:128;1:30 'Refund item' label) are #A8A29E = color/disabled/text, \u03940. Following the skill literally says 'rebind to color/disabled/text'. Both are raw OVERRIDES on enabled component instances, and the same script output flags them as contrast failures (2.52:1). The correct fix is 'reset the override', not 'bind to the disabled token'. The skill has no rule for overrides (bucket by value only), no semantic sanity check, and never tells you to cross-check the critique block the script already returns. I put them in 'rebind' as the rules require but added a caution.\n2) Override hygiene can't be reported from the output. The script returns instancesWithRawOverrides as a count only, not the instance ids. The template asks for the count, but a useful report has to name the instance, and I had to infer it from the 'I<instanceId>;...' prefix of a finding's nodeId. Return rawInstances ids.\n3) Node-link format is undefined for instance sublayers. 'replace : with -' turns I1:70;1:50 into node-id=I1-70;1-50, which is a dubious URL (unescaped ';', 'I' prefix). The skill should say to link the top-level instance (1-70) or URL-encode.\n4) Step order contradiction. Step 1.2 says run search_design_system before the audit 'if the file uses a library', but you only learn that from drift.metrics.boundVariableSources after step 2. Step 2's 'Library or local?' paragraph repeats the same instruction. Collapse it into one post-audit step. (Here everything is local 'Pebble', remote:false, so it was skipped.)\n5) Scope filter hides a same-hex token without saying so. Checkout Legal text #78716C exactly equals color/border/default (STROKE_COLOR only), so the script reports nearest = color/text/secondary at \u039453.7 \u2192 'decide'. That's arguably correct, but the finding gives no hint that an exact hex match exists in another scope. A reviewer will think there's no matching colour at all. Consider adding an 'outOfScopeExactMatch' field.\n6) Rounding at the bucket boundary. Colour d is rounded to 1 decimal before the '\u0394 < 1 \u2192 rebind' test. Checkout Summary #F5F5F5 vs color/bg/subtle #F5F5F4 is exactly 1.0 \u2192 snap. Fine here, but a true \u0394 of 0.96 would round to 1.0 and become snap while exactTokenMatch=false. The thresholds should be defined against the unrounded value.\n7) The audit script conflicts with the mandatory figma-use skill. figma-use Rule 19 says never read valuesByMode across getLocalVariables*; the script does exactly that for the token inventory. It worked on this 21-variable file, but the two skills contradict each other. The script also calls getMainComponentAsync up to 3x per instance.\n8) Detached-instance scoping is unspecified. Children of the detached ProductCard (1:82) are counted as frame-owned checkables. They happened to be bound here, but the skill doesn't say whether a detached copy's contents should count once the detach is already penalised, so it could double-penalise.\n9) Instructions about extra output are missing. The script returns a large 'critique' block (contrast, touch targets, unlabeled Promo code field, 10px legal text, 16px close button, an 'Error: E_PHONE_422' raw error string) and SKILL.md says nothing about whether drift reports should mention any of it. I left it out except where it bears on a drift fix (item 1).\n10) Page aggregation is only half specified. 'For a page, sum raw counts' but the user asked for per-frame reports, and there's no instruction on whether to also emit the aggregate. For reference, summed over the 4 frames: coverage 58/68=0.8529, integrity 1-1/15=0.9333, hygiene 1-2/14=0.8571 \u2192 88. The template also has no Grade definition location (grades are only in SKILL.md) and no '\u0394' for rebind rows.\n11) Minor points. Code Connect step: four separate get_code_connect_map calls all returned {} (not configured, not scored); the skill could say a single {} on any one component is enough to conclude it isn't set up file-wide (not guaranteed, but this is the cheap path). The 'Mention unstyled text counts only if the file defines text styles' rule is moot because the script never computes unstyled-text counts. The file has 0 text styles anyway.\n12) The scoring.md worked example cites an 'eval fixture' frame ('Sign up') that isn't in the skill. That's harmless, but it refers to evals the user of the skill can't see."
+}
